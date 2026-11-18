@@ -5,7 +5,7 @@ const String greetingFallbackName = 'Serv5';
 String greetingFirstName(String? fullName) {
   final String trimmed = fullName?.trim() ?? '';
   if (trimmed.isEmpty) return greetingFallbackName;
-  return trimmed.split(RegExp(r'\s+')).first;
+  return trimmed;
 }
 
 String homeGreetingKey(HomeGreetingPeriod period) => switch (period) {

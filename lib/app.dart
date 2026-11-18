@@ -20,7 +20,7 @@ import 'core/theming/theme_reveal_area.dart';
 class Serv5HubApp extends StatelessWidget {
   const Serv5HubApp({super.key});
 
-  static const Duration themeTransitionDuration = Duration(milliseconds: 500);
+  static const Duration themeTransitionDuration = Duration(milliseconds: 400);
 
   @override
   Widget build(BuildContext context) {
