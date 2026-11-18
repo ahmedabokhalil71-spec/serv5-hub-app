@@ -218,6 +218,7 @@ class _DetailRow extends StatelessWidget {
               ),
             ),
           ),
+
           if (badge)
             Container(
               padding: EdgeInsets.symmetric(horizontal: 9.w, vertical: 5.h),

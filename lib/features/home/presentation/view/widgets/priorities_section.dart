@@ -62,7 +62,12 @@ class _PriorityRow extends StatelessWidget {
     final AppColorsExtension colors = context.colors;
 
     return Padding(
-      padding: EdgeInsets.symmetric(vertical: 12.h),
+      padding: EdgeInsets.only(
+        left: 12.w,
+        right: 16.w,
+        top: 12.h,
+        bottom: 12.h,
+      ),
       child: Row(
         children: <Widget>[
           Expanded(
@@ -90,15 +95,13 @@ class _PriorityRow extends StatelessWidget {
             ),
           ),
           SizedBox(width: 8.w),
-          Flexible(
-            child: Text(
-              action,
-              textAlign: TextAlign.end,
-              style: FontStyles.sansBold(
-                context,
-                fontSize: 12.sp,
-                color: colors.primary,
-              ),
+          Text(
+            action,
+            textAlign: TextAlign.end,
+            style: FontStyles.sansBold(
+              context,
+              fontSize: 12.sp,
+              color: colors.primary,
             ),
           ),
         ],
