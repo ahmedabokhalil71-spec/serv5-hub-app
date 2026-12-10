@@ -1,4 +1,4 @@
-import 'package:easy_localization/easy_localization.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
@@ -43,7 +43,7 @@ class _AttendanceOverviewViewState extends State<AttendanceOverviewView> {
           ? getIt<AuthSessionManager>()
           : null;
       if (session?.isAuthenticated != true ||
-          session?.userRole != 'super_admin') {
+          !AuthSessionManager.isAdminRole(session?.userRole)) {
         context.go('/home');
         return;
       }
@@ -64,7 +64,7 @@ class _AttendanceOverviewViewState extends State<AttendanceOverviewView> {
             leading: IconButton(
               tooltip: MaterialLocalizations.of(context).backButtonTooltip,
               onPressed: () => context.pop(),
-              icon: const BackButtonIcon(),
+              icon: const Icon(Icons.arrow_back_ios_new_rounded),
             ),
           ),
           body: SafeArea(
@@ -421,6 +421,7 @@ class _AttendanceOverviewViewState extends State<AttendanceOverviewView> {
     final int currentPage = state.data?.pagination.currentPage ?? state.page;
     if (lastPage == null || lastPage <= 1) return const SizedBox.shrink();
 
+    final bool isRtl = Directionality.of(context) == TextDirection.rtl;
     return Padding(
       padding: EdgeInsets.fromLTRB(12.w, 2.h, 12.w, 12.h),
       child: Row(
@@ -433,7 +434,9 @@ class _AttendanceOverviewViewState extends State<AttendanceOverviewView> {
                     page: currentPage - 1,
                   )
                 : null,
-            icon: const Icon(Icons.chevron_left_rounded),
+            icon: Icon(
+              isRtl ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
+            ),
             label: Text('attendance.overview.previous'.tr()),
           ),
           Text(
@@ -447,7 +450,9 @@ class _AttendanceOverviewViewState extends State<AttendanceOverviewView> {
                     page: currentPage + 1,
                   )
                 : null,
-            icon: const Icon(Icons.chevron_right_rounded),
+            icon: Icon(
+              isRtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+            ),
             label: Text('attendance.overview.next'.tr()),
           ),
         ],

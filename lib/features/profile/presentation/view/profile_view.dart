@@ -1,4 +1,4 @@
-import 'package:easy_localization/easy_localization.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
@@ -245,7 +245,9 @@ class _ProfileViewState extends State<ProfileView> {
     title: Text(label.tr(), style: FontStyles.cardTitle(context)),
     subtitle: subtitle,
     trailing: Icon(
-      Icons.chevron_right_rounded,
+      Directionality.of(context) == TextDirection.rtl
+          ? Icons.chevron_left_rounded
+          : Icons.chevron_right_rounded,
       color: context.colors.textSecondary,
     ),
     onTap: onTap,

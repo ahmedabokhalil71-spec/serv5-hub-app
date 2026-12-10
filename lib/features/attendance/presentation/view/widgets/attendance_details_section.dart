@@ -5,6 +5,7 @@ import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
 import '../../../../../core/theming/app_colors_extension.dart';
 import '../../../../../core/theming/font_styles.dart';
 import '../../../../home/presentation/view/widgets/home_section_heading.dart';
+import '../../../domain/entities/attendance_delay_details_entity.dart';
 import 'attendance_formatters.dart';
 
 class AttendanceDetailsSection extends StatelessWidget {
@@ -15,6 +16,8 @@ class AttendanceDetailsSection extends StatelessWidget {
     required this.checkOutTime,
     required this.attendanceStatusLabel,
     required this.delayMinutes,
+    this.delayFormatted,
+    this.delayDetails,
     this.checkInDistanceMeters,
     required this.checkOutDistanceMeters,
     required this.branchName,
@@ -32,6 +35,8 @@ class AttendanceDetailsSection extends StatelessWidget {
   final DateTime? checkOutTime;
   final String? attendanceStatusLabel;
   final int? delayMinutes;
+  final String? delayFormatted;
+  final AttendanceDelayDetailsEntity? delayDetails;
   final double? checkInDistanceMeters;
   final double? checkOutDistanceMeters;
   final String? branchName;
@@ -44,6 +49,24 @@ class AttendanceDetailsSection extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final AppColorsExtension colors = context.colors;
+    final String languageCode = context.locale.languageCode;
+    final String? localizedDelay =
+        delayDetails?.localized(languageCode) ??
+        (delayFormatted != null && delayFormatted!.trim().isNotEmpty
+            ? delayFormatted!.trim()
+            : null);
+    final int? effectiveDelayMinutes =
+        delayMinutes ?? delayDetails?.totalMinutes;
+    final bool hasDelay =
+        (localizedDelay != null && localizedDelay.isNotEmpty) ||
+        (effectiveDelayMinutes != null && effectiveDelayMinutes > 0);
+    final String statusDisplay =
+        attendanceStatusLabel != null &&
+            attendanceStatusLabel!.trim().isNotEmpty
+        ? attendanceStatusLabel!.trim()
+        : (checkInTime == null
+              ? 'attendance.notStarted'.tr()
+              : 'attendance.present'.tr());
 
     final List<(String, String)> rows = hasAttendance
         ? <(String, String)>[
@@ -67,14 +90,15 @@ class AttendanceDetailsSection extends StatelessWidget {
                     ? branchName!
                     : '$branchName · $branchCode',
               ),
-            if (delayMinutes != null && delayMinutes! > 0)
+            if (hasDelay)
               (
                 'home.delay'.tr(),
-                'home.delayMinutes'.tr(
-                  namedArgs: <String, String>{
-                    'minutes': delayMinutes!.toString(),
-                  },
-                ),
+                localizedDelay ??
+                    'home.delayMinutes'.tr(
+                      namedArgs: <String, String>{
+                        'minutes': effectiveDelayMinutes!.toString(),
+                      },
+                    ),
               ),
             if (checkInDistanceMeters != null)
               (
@@ -149,9 +173,7 @@ class AttendanceDetailsSection extends StatelessWidget {
                     Divider(height: 1.h, color: colors.border),
                     _DetailRow(
                       label: 'home.attendanceStatus'.tr(),
-                      value: checkInTime == null
-                          ? 'attendance.notStarted'.tr()
-                          : 'attendance.present'.tr(),
+                      value: statusDisplay,
                       badge: true,
                     ),
                   ],
@@ -183,8 +205,10 @@ class _DetailRow extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.symmetric(vertical: 8.h),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Expanded(
+            flex: 2,
             child: Text(
               label,
               style: FontStyles.sansRegular(
@@ -194,36 +218,43 @@ class _DetailRow extends StatelessWidget {
               ),
             ),
           ),
-          if (badge)
-            Container(
-              padding: EdgeInsets.symmetric(horizontal: 9.w, vertical: 5.h),
-              decoration: BoxDecoration(
-                color: colors.aiTint,
-                borderRadius: BorderRadius.circular(10.r),
-              ),
-              child: Text(
-                value,
-                style: FontStyles.sansSemiBold(
-                  context,
-                  fontSize: 11.sp,
-                  color: colors.aiAccent,
-                ),
-              ),
-            )
-          else
-            Flexible(
-              child: Text(
-                value,
-                textAlign: TextAlign.start,
-                style: FontStyles.sansBold(
-                  context,
-                  fontSize: 12.sp,
-                  color: value == 'home.notStarted'.tr()
-                      ? colors.textSecondary
-                      : colors.onBackground,
-                ),
-              ),
-            ),
+          SizedBox(width: 12.w),
+          Expanded(
+            flex: 3,
+            child: badge
+                ? Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: Container(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: 9.w,
+                        vertical: 5.h,
+                      ),
+                      decoration: BoxDecoration(
+                        color: colors.aiTint,
+                        borderRadius: BorderRadius.circular(10.r),
+                      ),
+                      child: Text(
+                        value,
+                        style: FontStyles.sansSemiBold(
+                          context,
+                          fontSize: 11.sp,
+                          color: colors.aiAccent,
+                        ),
+                      ),
+                    ),
+                  )
+                : Text(
+                    value,
+                    textAlign: TextAlign.start,
+                    style: FontStyles.sansBold(
+                      context,
+                      fontSize: 12.sp,
+                      color: value == 'home.notStarted'.tr()
+                          ? colors.textSecondary
+                          : colors.onBackground,
+                    ),
+                  ),
+          ),
         ],
       ),
     );

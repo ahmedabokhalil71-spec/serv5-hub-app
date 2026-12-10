@@ -11,6 +11,7 @@ import '../manager/attendance_details_cubit.dart';
 import '../manager/attendance_details_state.dart';
 import 'widgets/history_absences_entry.dart';
 import 'widgets/attendance_overview_entry.dart';
+import 'widgets/early_checkout_requests_entry.dart';
 import 'widgets/attendance_details_components.dart';
 import 'widgets/attendance_history_content.dart';
 import 'widgets/attendance_today_widgets.dart';
@@ -68,6 +69,7 @@ class AttendanceDetailsView extends StatelessWidget {
           checkInTime: state.checkInTime,
           isCheckedIn: state.isCheckedIn,
           workingDuration: state.workingDuration,
+          formattedDate: state.formattedDate,
         ),
         SizedBox(height: 16.h),
         AttendanceSectionTitle(title: 'attendance.todaysAttendance'.tr()),
@@ -105,6 +107,8 @@ class AttendanceDetailsView extends StatelessWidget {
           const AttendanceOverviewEntry(),
           SizedBox(height: 10.h),
           const HistoryAbsencesEntry(),
+          SizedBox(height: 10.h),
+          const EarlyCheckoutRequestsEntry(),
           SizedBox(height: 14.h),
         ],
         AttendanceSectionTitle(title: 'attendance.pastAttendance'.tr()),

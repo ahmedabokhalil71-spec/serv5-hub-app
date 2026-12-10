@@ -90,34 +90,39 @@ void main() {
     });
   });
 
-  test('posts the documented check-out payload only', () async {
-    final List<RequestOptions> sentRequests = <RequestOptions>[];
-    final ApiService apiService = await _apiService(
-      onRequest: (RequestOptions options, RequestInterceptorHandler handler) {
-        sentRequests.add(options);
-        handler.resolve(
-          Response<dynamic>(
-            requestOptions: options,
-            statusCode: 200,
-            data: _attendanceResponse('Checked out.'),
-          ),
-        );
-      },
-    );
+  test(
+    'posts the documented check-out payload including Wi-Fi fields',
+    () async {
+      final List<RequestOptions> sentRequests = <RequestOptions>[];
+      final ApiService apiService = await _apiService(
+        onRequest: (RequestOptions options, RequestInterceptorHandler handler) {
+          sentRequests.add(options);
+          handler.resolve(
+            Response<dynamic>(
+              requestOptions: options,
+              statusCode: 200,
+              data: _attendanceResponse('Checked out.'),
+            ),
+          );
+        },
+      );
 
-    await CheckInRemoteDataSourceImpl(
-      apiService,
-      _FakeAttendanceDeviceService(),
-    ).checkOut();
+      await CheckInRemoteDataSourceImpl(
+        apiService,
+        _FakeAttendanceDeviceService(),
+      ).checkOut();
 
-    expect(sentRequests.single.method, 'POST');
-    expect(sentRequests.single.path, ApisEndpoints.checkOut);
-    expect(sentRequests.single.data, <String, dynamic>{
-      'device_id': 'test-device-id',
-      'latitude': 30.04442,
-      'longitude': 31.235712,
-    });
-  });
+      expect(sentRequests.single.method, 'POST');
+      expect(sentRequests.single.path, ApisEndpoints.checkOut);
+      expect(sentRequests.single.data, <String, dynamic>{
+        'device_id': 'test-device-id',
+        'latitude': 30.04442,
+        'longitude': 31.235712,
+        'wifi_ssid': 'Serv5_HQ_Office',
+        'wifi_bssid': '00:14:22:01:23:45',
+      });
+    },
+  );
 
   test(
     'throws the mapped server failure for an unsuccessful today response',

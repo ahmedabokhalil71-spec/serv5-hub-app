@@ -122,12 +122,19 @@ class ApiService {
     return false;
   }
 
+  static const Duration _connectTimeout = Duration(seconds: 20);
+  static const Duration _receiveTimeout = Duration(seconds: 30);
+  static const Duration _sendTimeout = Duration(seconds: 20);
+
   Future<void> _initialize() async {
     dio =
         _customDio ??
         Dio(
           BaseOptions(
             baseUrl: _baseUrlFromEnv,
+            connectTimeout: _connectTimeout,
+            receiveTimeout: _receiveTimeout,
+            sendTimeout: _sendTimeout,
             headers: {
               'Accept': 'application/json',
               'Content-Type': 'application/json',
@@ -140,6 +147,9 @@ class ApiService {
         Dio(
           BaseOptions(
             baseUrl: _baseUrlFromEnv,
+            connectTimeout: _connectTimeout,
+            receiveTimeout: _receiveTimeout,
+            sendTimeout: _sendTimeout,
             headers: {
               'Accept': 'application/json',
               'Content-Type': 'application/json',

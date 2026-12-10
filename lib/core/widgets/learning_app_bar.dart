@@ -33,9 +33,10 @@ class LearningAppBar extends StatelessWidget implements PreferredSizeWidget {
       scrolledUnderElevation: 0,
       leading: IconButton(
         onPressed: () => _onBackPressed(context),
-        icon: IconTheme(
-          data: IconThemeData(color: colorScheme.onSurface, size: 22.sp),
-          child: const BackButtonIcon(),
+        icon: Icon(
+          Icons.arrow_back_ios_new_rounded,
+          color: colorScheme.onSurface,
+          size: 20.sp,
         ),
       ),
     );

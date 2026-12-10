@@ -1,9 +1,11 @@
+import '../../domain/entities/attendance_delay_details_entity.dart';
 import '../../domain/entities/attendance_entity.dart';
 import 'attendance_location_model.dart';
 import 'branch_model.dart';
 
 class AttendanceModel {
   const AttendanceModel({
+    this.id,
     this.uuid,
     this.date,
     this.checkInTime,
@@ -11,6 +13,12 @@ class AttendanceModel {
     this.status,
     this.statusLabel,
     this.delayMinutes,
+    this.delayFormatted,
+    this.delayDetails,
+    this.formattedDateAr,
+    this.formattedDateEn,
+    this.dayNameAr,
+    this.dayNameEn,
     this.checkInLocation,
     this.checkOutLocation,
     this.checkInDistanceMeters,
@@ -26,6 +34,7 @@ class AttendanceModel {
     this.timerStart,
     this.elapsedSeconds,
     this.formattedElapsed,
+    this.earlyCheckoutStatus,
   });
 
   factory AttendanceModel.fromJson(Map<String, dynamic> json) {
@@ -34,9 +43,24 @@ class AttendanceModel {
     final Map<String, dynamic>? attendanceDetails = _mapValue(
       json['attendance_details'],
     );
-    final DateTime? date = _dateTimeValue(json['date']);
+    final Map<String, dynamic>? header = _mapValue(json['header']);
+    final Map<String, dynamic>? delayDetailsMap =
+        _mapValue(json['delay_details']) ??
+        _mapValue(_nestedValue(attendanceDetails, 'delay_details'));
+    final AttendanceDelayDetailsEntity? delayDetails = delayDetailsMap == null
+        ? null
+        : AttendanceDelayDetailsEntity.fromJson(delayDetailsMap);
+    final Map<String, dynamic>? earlyCheckoutRequest =
+        _mapValue(_nestedValue(workingCard, 'early_checkout_request')) ??
+        _mapValue(_nestedValue(workingCard, 'early_checkout')) ??
+        _mapValue(json['early_checkout_request']) ??
+        _mapValue(json['early_checkout']);
+    final DateTime? date =
+        _dateTimeValue(json['date']) ??
+        _dateTimeValue(_nestedValue(attendanceDetails, 'date'));
 
     return AttendanceModel(
+      id: _integerValue(json['id']),
       uuid: _stringValue(json['uuid']),
       date: date,
       checkInTime:
@@ -53,7 +77,23 @@ class AttendanceModel {
           _stringValue(json['status_label']) ??
           _nestedString(attendanceDetails, 'attendance_status_label') ??
           _nestedString(attendanceDetails, 'attendance_status_label_ar'),
-      delayMinutes: _integerValue(json['delay_minutes']),
+      delayMinutes:
+          _integerValue(json['delay_minutes']) ??
+          _integerValue(_nestedValue(attendanceDetails, 'delay_minutes')) ??
+          delayDetails?.totalMinutes,
+      delayFormatted:
+          _stringValue(json['delay_formatted']) ??
+          _nestedString(attendanceDetails, 'delay_formatted'),
+      delayDetails: delayDetails,
+      formattedDateAr:
+          _nestedString(attendanceDetails, 'formatted_date_ar') ??
+          _nestedString(header, 'formatted_date_ar'),
+      formattedDateEn:
+          _nestedString(attendanceDetails, 'formatted_date_en') ??
+          _nestedString(header, 'formatted_date_en') ??
+          _nestedString(header, 'formatted_date'),
+      dayNameAr: _nestedString(attendanceDetails, 'day_name_ar'),
+      dayNameEn: _nestedString(attendanceDetails, 'day_name_en'),
       checkInLocation: AttendanceLocationModel.fromValue(
         json['check_in_location'],
       ),
@@ -91,9 +131,14 @@ class AttendanceModel {
       formattedElapsed:
           _nestedString(workingCard, 'formatted_elapsed') ??
           _stringValue(json['formatted_elapsed']),
+      earlyCheckoutStatus:
+          _nestedString(workingCard, 'early_checkout_status') ??
+          _stringValue(json['early_checkout_status']) ??
+          _nestedString(earlyCheckoutRequest, 'status'),
     );
   }
 
+  final int? id;
   final String? uuid;
   final DateTime? date;
   final DateTime? checkInTime;
@@ -101,6 +146,12 @@ class AttendanceModel {
   final String? status;
   final String? statusLabel;
   final int? delayMinutes;
+  final String? delayFormatted;
+  final AttendanceDelayDetailsEntity? delayDetails;
+  final String? formattedDateAr;
+  final String? formattedDateEn;
+  final String? dayNameAr;
+  final String? dayNameEn;
   final AttendanceLocationModel? checkInLocation;
   final AttendanceLocationModel? checkOutLocation;
   final double? checkInDistanceMeters;
@@ -116,8 +167,10 @@ class AttendanceModel {
   final DateTime? timerStart;
   final int? elapsedSeconds;
   final String? formattedElapsed;
+  final String? earlyCheckoutStatus;
 
   AttendanceEntity toEntity({String? message}) => AttendanceEntity(
+    id: id,
     message: message,
     uuid: uuid,
     date: date,
@@ -126,6 +179,12 @@ class AttendanceModel {
     status: status,
     statusLabel: statusLabel,
     delayMinutes: delayMinutes,
+    delayFormatted: delayFormatted,
+    delayDetails: delayDetails,
+    formattedDateAr: formattedDateAr,
+    formattedDateEn: formattedDateEn,
+    dayNameAr: dayNameAr,
+    dayNameEn: dayNameEn,
     checkInLocation: checkInLocation?.toEntity(),
     checkOutLocation: checkOutLocation?.toEntity(),
     checkInDistanceMeters: checkInDistanceMeters,
@@ -141,6 +200,7 @@ class AttendanceModel {
     timerStart: timerStart,
     elapsedSeconds: elapsedSeconds,
     formattedElapsed: formattedElapsed,
+    earlyCheckoutStatus: earlyCheckoutStatus,
   );
 }
 

@@ -33,12 +33,14 @@ class CurrentUserProfile {
     this.phone,
     this.company,
     this.branch,
-    required this.isDeviceBound,
+    this.team,
+    this.isDeviceBound = false,
   });
 
   final String? phone;
   final Company? company;
   final Branch? branch;
+  final TeamInfo? team;
   final bool isDeviceBound;
 }
 
@@ -52,6 +54,13 @@ class Company {
 
 class Branch {
   const Branch({required this.id, required this.name});
+
+  final int id;
+  final String name;
+}
+
+class TeamInfo {
+  const TeamInfo({required this.id, required this.name});
 
   final int id;
   final String name;

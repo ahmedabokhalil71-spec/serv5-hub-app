@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:network_info_plus/network_info_plus.dart';
 
+import '../../../../core/services/persistent_device_id_service.dart';
 import '../../domain/entities/attendance_device_failure.dart';
 import '../models/check_in_request_model.dart';
 
@@ -25,6 +26,7 @@ class AttendanceDeviceServiceImpl implements AttendanceDeviceService {
     AndroidId? androidId,
     DeviceInfoPlugin? deviceInfo,
     NetworkInfo? networkInfo,
+    this.persistentDeviceIdService,
     this.locationServiceStatus,
     this.locationPermissionChecker,
     this.locationPermissionRequester,
@@ -44,6 +46,7 @@ class AttendanceDeviceServiceImpl implements AttendanceDeviceService {
   final AndroidId _androidId;
   final DeviceInfoPlugin _deviceInfo;
   final NetworkInfo _networkInfo;
+  final PersistentDeviceIdService? persistentDeviceIdService;
   final Future<bool> Function()? locationServiceStatus;
   final Future<LocationPermission> Function()? locationPermissionChecker;
   final Future<LocationPermission> Function()? locationPermissionRequester;
@@ -165,6 +168,8 @@ class AttendanceDeviceServiceImpl implements AttendanceDeviceService {
     try {
       final String? deviceId = deviceIdReader != null
           ? await deviceIdReader!()
+          : persistentDeviceIdService != null
+          ? await persistentDeviceIdService!.getDeviceId()
           : await _readPlatformDeviceId();
       if (deviceId == null || deviceId.trim().isEmpty) {
         throw const AttendanceDeviceServiceException(

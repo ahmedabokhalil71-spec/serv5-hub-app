@@ -13,7 +13,6 @@ import 'package:serv5_hub/core/utils/shared_prefrences_helper.dart';
 import 'package:serv5_hub/features/attendance/data/datasource/attendance_device_service.dart';
 import 'package:serv5_hub/features/attendance/data/models/check_in_request_model.dart';
 import 'package:serv5_hub/features/attendance/presentation/manager/check_in_cubit.dart';
-import 'package:serv5_hub/features/auth/presentation/view/forgot_password_view.dart';
 import 'package:serv5_hub/features/auth/presentation/view/login_view.dart';
 import 'package:serv5_hub/features/home/presentation/view/home_view.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -153,12 +152,7 @@ void main() {
       find.text('Enter your email or employee ID and password.'),
       findsOneWidget,
     );
-
-    await tester.ensureVisible(find.text('Forgot password?'));
-    await tester.tap(find.text('Forgot password?'));
-    await tester.pumpAndSettle();
-    expect(find.byType(ForgotPasswordView), findsOneWidget);
-    ScaffoldMessenger.of(tester.element(find.byType(ForgotPasswordView)))
+    ScaffoldMessenger.of(tester.element(find.byType(LoginView)))
         .clearSnackBars();
 
     AppRouter.router.go('/home');

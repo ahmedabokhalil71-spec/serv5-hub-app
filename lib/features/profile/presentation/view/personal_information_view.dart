@@ -14,9 +14,7 @@ class PersonalInformationView extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      appBar: AppBar(
-        title: Text('profile.personalInformation'.tr()),
-      ),
+      appBar: AppBar(title: Text('profile.personalInformation'.tr())),
       body: ListView(
         padding: EdgeInsets.all(20.w),
         children: [
@@ -26,15 +24,13 @@ class PersonalInformationView extends StatelessWidget {
 
               return Column(
                 children: [
+                  _field(context, 'profile.fullName', user?.name ?? '-'),
+                  _field(context, 'profile.email', user?.email ?? '-'),
+                  _field(context, 'profile.phone', user?.profile.phone ?? '-'),
                   _field(
                     context,
-                    'profile.fullName',
-                    user?.name ?? '-',
-                  ),
-                  _field(
-                    context,
-                    'profile.email',
-                    user?.email ?? '-',
+                    'profile.phone',
+                    user?.profile.phone ?? '-',
                   ),
                 ],
               );
@@ -45,20 +41,15 @@ class PersonalInformationView extends StatelessWidget {
     );
   }
 
-  Widget _field(
-    BuildContext context,
-    String label,
-    String value,
-  ) {
+  Widget _field(BuildContext context, String label, String value) {
     return Padding(
       padding: EdgeInsets.only(bottom: 16.h),
       child: TextFormField(
+        key: ValueKey<String>('$label:$value'),
         initialValue: value,
         readOnly: true,
         style: FontStyles.body(context),
-        decoration: InputDecoration(
-          labelText: label.tr(),
-        ),
+        decoration: InputDecoration(labelText: label.tr()),
       ),
     );
   }

@@ -9,12 +9,15 @@ import '../../../../../core/network/auth_session_manager.dart';
 class AttendanceOverviewEntry extends StatelessWidget {
   const AttendanceOverviewEntry({super.key});
 
+  static bool isVisibleForRole(String? role) =>
+      AuthSessionManager.isAdminRole(role);
+
   @override
   Widget build(BuildContext context) {
     final AuthSessionManager? session = getIt.isRegistered<AuthSessionManager>()
         ? getIt<AuthSessionManager>()
         : null;
-    if (session?.userRole != 'super_admin') return const SizedBox.shrink();
+    if (!isVisibleForRole(session?.userRole)) return const SizedBox.shrink();
     return SizedBox(
       width: double.infinity,
       child: OutlinedButton.icon(

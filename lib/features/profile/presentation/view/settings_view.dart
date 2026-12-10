@@ -1,4 +1,4 @@
-import 'package:easy_localization/easy_localization.dart';
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
 
@@ -130,7 +130,11 @@ class _SettingsViewState extends State<SettingsView> {
     leading: Icon(icon, color: context.colors.primary),
     title: Text(title.tr(), style: FontStyles.body(context)),
     trailing: trailing == null
-        ? const Icon(Icons.chevron_right_rounded)
+        ? Icon(
+            Directionality.of(context) == TextDirection.rtl
+                ? Icons.chevron_left_rounded
+                : Icons.chevron_right_rounded,
+          )
         : Text(trailing, style: FontStyles.caption(context)),
     onTap: onTap,
   );

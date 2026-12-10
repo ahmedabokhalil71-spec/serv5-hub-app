@@ -20,8 +20,6 @@ import 'package:serv5_hub/features/auth/domain/entities/current_user.dart';
 import 'package:serv5_hub/features/auth/domain/repo/auth_repo.dart';
 import 'package:serv5_hub/features/auth/domain/usecases/get_current_user_usecase.dart';
 import 'package:serv5_hub/features/auth/domain/usecases/logout_usecase.dart';
-import 'package:serv5_hub/features/auth/domain/usecases/request_password_reset_usecase.dart';
-import 'package:serv5_hub/features/auth/domain/usecases/reset_password_usecase.dart';
 import 'package:serv5_hub/features/auth/domain/usecases/sign_in_usecase.dart';
 import 'package:serv5_hub/features/auth/presentation/manager/auth_cubit.dart';
 import 'package:serv5_hub/features/profile/presentation/view/profile_view.dart';
@@ -40,15 +38,6 @@ class _FakeAuthRepo implements AuthRepo {
 
   @override
   Future<void> logout() async {}
-
-  @override
-  Future<void> requestPasswordReset(String identifier) async {}
-
-  @override
-  Future<void> resetPassword({
-    required String password,
-    required String confirmation,
-  }) async {}
 }
 
 class _FakeTokenStorage extends TokenStorageService {
@@ -79,8 +68,6 @@ void main() {
       signInUseCase: SignInUseCase(repo),
       getCurrentUserUseCase: GetCurrentUserUseCase(repo),
       logoutUseCase: LogoutUseCase(repo),
-      requestPasswordResetUseCase: RequestPasswordResetUseCase(repo),
-      resetPasswordUseCase: ResetPasswordUseCase(repo),
       sessionManager: AuthSessionManager(
         tokenStorage: _FakeTokenStorage(),
         prefsHelper: prefs,

@@ -9,7 +9,8 @@ import '../../../../../core/network/auth_session_manager.dart';
 class HistoryAbsencesEntry extends StatelessWidget {
   const HistoryAbsencesEntry({super.key});
 
-  static bool isVisibleForRole(String? role) => role == 'super_admin';
+  static bool isVisibleForRole(String? role) =>
+      AuthSessionManager.isAdminRole(role);
 
   @override
   Widget build(BuildContext context) {

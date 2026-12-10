@@ -27,12 +27,10 @@ class BackWidget extends StatelessWidget {
             color: backgroundColor ?? context.customColors.disabledColor,
             borderRadius: BorderRadius.circular(8.r),
           ),
-          child: IconTheme(
-            data: IconThemeData(
-              color: iconColor ?? context.customColors.primary,
-              size: 20.sp,
-            ),
-            child: const BackButtonIcon(),
+          child: Icon(
+            Icons.arrow_back_ios_new_rounded,
+            color: iconColor ?? context.customColors.primary,
+            size: 20.sp,
           ),
         ),
       ),

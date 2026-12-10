@@ -11,11 +11,4 @@ abstract class AuthRepo {
   Future<CurrentUser> getCurrentUser();
 
   Future<void> logout();
-
-  Future<void> requestPasswordReset(String identifier);
-
-  Future<void> resetPassword({
-    required String password,
-    required String confirmation,
-  });
 }

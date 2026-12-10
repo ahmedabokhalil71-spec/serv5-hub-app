@@ -1,3 +1,4 @@
+import '../../domain/entities/attendance_delay_details_entity.dart';
 import '../../domain/entities/attendance_history_entity.dart';
 
 class AttendanceHistoryModel {
@@ -6,25 +7,34 @@ class AttendanceHistoryModel {
   factory AttendanceHistoryModel.fromJson(Map<String, dynamic> json) {
     final Map<String, dynamic> data = _map(json['data']);
     final Map<String, dynamic> summary = _map(
-      data['summary'] ?? json['summary'],
+      data['summary'] ?? data['statistics'] ?? json['summary'],
     );
 
     final List<AttendanceHistoryDayEntity> records =
-        _list(data['records'] ?? json['records']).map((dynamic item) {
-          final Map<String, dynamic> day = _map(item);
-          return AttendanceHistoryDayEntity(
-            date: _string(day['date']),
-            dayName: _string(day['day_name']),
-            dayDateLabel: _string(day['day_date_label']),
-            timeRange: _string(day['time_range']),
-            durationLabel: _string(day['duration_label']),
-            status: _string(day['status']),
-            statusLabel: _string(day['status_label']),
-            statusColor: _string(day['status_color']),
-            statusBg: _string(day['status_bg']),
-            isOff: _bool(day['is_off']),
-          );
-        }).toList();
+        _list(data['records'] ?? data['previous_days'] ?? json['records'])
+            .map((dynamic item) {
+              final Map<String, dynamic> day = _map(item);
+              return AttendanceHistoryDayEntity(
+                date: _string(day['date']),
+                dayName: _string(day['day_name']),
+                dayDateLabel: _string(day['day_date_label']),
+                timeRange: _string(day['time_range']),
+                durationLabel: _string(day['duration_label']),
+                status: _string(day['status']),
+                statusLabel: _string(day['status_label']),
+                statusColor: _string(day['status_color']),
+                statusBg: _string(day['status_bg']),
+                isOff: _bool(day['is_off']),
+                delayMinutes: _num(day['delay_minutes'])?.toInt(),
+                delayFormatted: _string(day['delay_formatted']),
+                delayDetails: day['delay_details'] is Map
+                    ? AttendanceDelayDetailsEntity.fromJson(
+                        Map<String, dynamic>.from(day['delay_details'] as Map),
+                      )
+                    : null,
+              );
+            })
+            .toList();
 
     return AttendanceHistoryModel(
       AttendanceHistoryPageEntity(
@@ -43,6 +53,15 @@ class AttendanceHistoryModel {
             summary['weekend_days'] ?? summary['weekend_count'],
           ),
           totalWorkHours: _num(summary['total_work_hours']),
+          totalDelayMinutes: _num(summary['total_delay_minutes']),
+          delayFormatted: _string(
+            summary['delay_formatted'] ?? summary['formatted_delay_time'],
+          ),
+          delayDetails: summary['delay_details'] is Map
+              ? AttendanceDelayDetailsEntity.fromJson(
+                  Map<String, dynamic>.from(summary['delay_details'] as Map),
+                )
+              : null,
         ),
         records: records,
       ),

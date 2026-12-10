@@ -21,9 +21,5 @@ class CheckInRequestModel {
     'wifi_bssid': wifiBssid,
   };
 
-  Map<String, dynamic> toCheckOutJson() => <String, dynamic>{
-    'device_id': deviceId,
-    'latitude': latitude,
-    'longitude': longitude,
-  };
+  Map<String, dynamic> toCheckOutJson() => toJson();
 }

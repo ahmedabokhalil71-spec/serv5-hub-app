@@ -90,10 +90,20 @@ class AttendanceOverviewSummaryCard extends StatelessWidget {
     BuildContext context,
     AttendanceOverviewSummaryEntity summary,
   ) {
-    final int? minutes = summary.totalDelayMinutes;
-    if (minutes == null) return '—';
+    final String? localizedDetails = summary.delayDetails?.localized(
+      context.locale.languageCode,
+    );
+    if (localizedDetails != null && localizedDetails.isNotEmpty) {
+      return localizedDetails;
+    }
+    final String? delayFormatted = summary.delayFormatted?.trim();
+    if (delayFormatted != null && delayFormatted.isNotEmpty) {
+      return delayFormatted;
+    }
     final String? formatted = summary.formattedDelayTime?.trim();
     if (formatted != null && formatted.isNotEmpty) return formatted;
+    final int? minutes = summary.totalDelayMinutes;
+    if (minutes == null) return '—';
     return '$minutes ${'attendance.overview.minutes'.tr()}';
   }
 }

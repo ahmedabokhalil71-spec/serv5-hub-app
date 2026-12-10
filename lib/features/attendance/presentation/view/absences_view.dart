@@ -33,7 +33,7 @@ class _AbsencesViewState extends State<AbsencesView> {
           ? getIt<AuthSessionManager>()
           : null;
       if (session?.isAuthenticated != true ||
-          session?.userRole != 'super_admin') {
+          !AuthSessionManager.isAdminRole(session?.userRole)) {
         context.go(AppRoutes.home);
         return;
       }
@@ -56,7 +56,7 @@ class _AbsencesViewState extends State<AbsencesView> {
               leading: IconButton(
                 tooltip: MaterialLocalizations.of(context).backButtonTooltip,
                 onPressed: () => context.pop(),
-                icon: const BackButtonIcon(),
+                icon: const Icon(Icons.arrow_back_ios_new_rounded),
               ),
             ),
             body: SafeArea(

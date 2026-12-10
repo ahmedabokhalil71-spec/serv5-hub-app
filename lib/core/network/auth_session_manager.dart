@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:serv5_hub/core/network/tocken_storage_service.dart';
 import 'package:serv5_hub/core/utils/constants/storage_keys.dart';
 import 'package:serv5_hub/core/utils/shared_prefrences_helper.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 /// Centralized Authentication Session Manager.
 ///
@@ -20,6 +21,7 @@ import 'package:serv5_hub/core/utils/shared_prefrences_helper.dart';
 class AuthSessionManager extends ChangeNotifier {
   final TokenStorageService _tokenStorage;
   final SharedPrefsHelper _prefsHelper;
+  final Future<void> Function()? _clearWebViewCookies;
 
   bool _isInitialized = false;
   Future<bool>? _initializationFuture;
@@ -36,12 +38,21 @@ class AuthSessionManager extends ChangeNotifier {
   /// that started before a logout occurred.
   int _sessionEpoch = 0;
 
-  AuthSessionManager._(this._tokenStorage, this._prefsHelper);
+  AuthSessionManager._(
+    this._tokenStorage,
+    this._prefsHelper, {
+    this._clearWebViewCookies,
+  });
 
   factory AuthSessionManager({
     required TokenStorageService tokenStorage,
     required SharedPrefsHelper prefsHelper,
-  }) => AuthSessionManager._(tokenStorage, prefsHelper);
+    Future<void> Function()? clearWebViewCookies,
+  }) => AuthSessionManager._(
+    tokenStorage,
+    prefsHelper,
+    clearWebViewCookies: clearWebViewCookies,
+  );
 
   bool get isInitialized => _isInitialized;
   bool get isAuthenticated => _isAuthenticated;
@@ -50,8 +61,18 @@ class AuthSessionManager extends ChangeNotifier {
   bool get isRefreshing => _isRefreshing;
   String? get accessToken => _accessToken;
   String? get userRole => _userRole;
+  bool get isAdmin => isAdminRole(_userRole);
+  bool get isSuperAdmin => isSuperAdminRole(_userRole);
   Map<String, dynamic>? get cachedUserJson => _cachedUserJson;
   int get sessionEpoch => _sessionEpoch;
+
+  static bool isAdminRole(String? role) {
+    final String? normalized = role?.trim().toLowerCase();
+    return normalized == 'admin' || normalized == 'super_admin';
+  }
+
+  static bool isSuperAdminRole(String? role) =>
+      role?.trim().toLowerCase() == 'super_admin';
 
   /// Whether the user explicitly chose to continue as a guest and has not
   /// left that mode yet.
@@ -101,27 +122,36 @@ class AuthSessionManager extends ChangeNotifier {
   /// Extracts the effective role from a backend user JSON map.
   static String? extractRoleFromUserJson(Map<String, dynamic>? userJson) {
     if (userJson == null) return null;
-    final Map<String, dynamic> source = userJson['data'] is Map<String, dynamic>
-        ? userJson['data'] as Map<String, dynamic>
-        : (userJson['user'] is Map<String, dynamic>
-              ? userJson['user'] as Map<String, dynamic>
-              : userJson);
+    final Map<String, dynamic>? dataMap = userJson['data'] is Map
+        ? Map<String, dynamic>.from(userJson['data'] as Map)
+        : null;
+    final Map<String, dynamic>? nestedUser = dataMap?['user'] is Map
+        ? Map<String, dynamic>.from(dataMap!['user'] as Map)
+        : (userJson['user'] is Map
+              ? Map<String, dynamic>.from(userJson['user'] as Map)
+              : null);
 
-    final String? directRole = source['role']?.toString().trim();
-    if (directRole != null && directRole.isNotEmpty) {
-      return directRole.toLowerCase();
-    }
+    final List<Map<String, dynamic>> candidates = <Map<String, dynamic>>[
+      ?dataMap,
+      userJson,
+      ?nestedUser,
+    ];
 
-    final dynamic rawRoles = source['roles'];
-    if (rawRoles is List && rawRoles.isNotEmpty) {
-      final firstRole = rawRoles.first?.toString().trim();
-      if (firstRole != null && firstRole.isNotEmpty) {
-        return firstRole.toLowerCase();
+    for (final Map<String, dynamic> source in candidates) {
+      final String? directRole = source['role']?.toString().trim();
+      if (directRole != null && directRole.isNotEmpty) {
+        return directRole.toLowerCase();
       }
+      final dynamic rawRoles = source['roles'];
+      if (rawRoles is List && rawRoles.isNotEmpty) {
+        final firstRole = rawRoles.first?.toString().trim();
+        if (firstRole != null && firstRole.isNotEmpty) {
+          return firstRole.toLowerCase();
+        }
+      }
+      final String? type = source['type']?.toString().trim().toLowerCase();
+      if (type != null && type.isNotEmpty) return type;
     }
-
-    final String? type = source['type']?.toString().trim().toLowerCase();
-    if (type != null && type.isNotEmpty) return type;
     return null;
   }
 
@@ -320,6 +350,7 @@ class AuthSessionManager extends ChangeNotifier {
     }
 
     await attemptCleanup(_tokenStorage.clearTokens);
+    await attemptCleanup(_clearCookiesSafely);
     await attemptCleanup(
       () => _prefsHelper.setBool(StorageKeys.isLoggedIn, false),
     );
@@ -332,6 +363,18 @@ class AuthSessionManager extends ChangeNotifier {
 
     if (firstError != null) {
       Error.throwWithStackTrace(firstError!, firstStackTrace!);
+    }
+  }
+
+  Future<void> _clearCookiesSafely() async {
+    if (_clearWebViewCookies != null) {
+      await _clearWebViewCookies();
+      return;
+    }
+    try {
+      await WebViewCookieManager().clearCookies();
+    } catch (_) {
+      // Ignore in environments without a platform WebView implementation (e.g. unit tests).
     }
   }
 

@@ -1,3 +1,5 @@
+import 'attendance_delay_details_entity.dart';
+
 class AttendanceHistoryPageEntity {
   const AttendanceHistoryPageEntity({
     required this.summary,
@@ -22,6 +24,9 @@ class AttendanceHistoryDayEntity {
     this.statusColor,
     this.statusBg,
     this.isOff = false,
+    this.delayMinutes,
+    this.delayFormatted,
+    this.delayDetails,
   });
 
   final String? date;
@@ -34,6 +39,9 @@ class AttendanceHistoryDayEntity {
   final String? statusColor;
   final String? statusBg;
   final bool isOff;
+  final int? delayMinutes;
+  final String? delayFormatted;
+  final AttendanceDelayDetailsEntity? delayDetails;
 }
 
 class AttendanceHistorySummaryEntity {
@@ -46,6 +54,9 @@ class AttendanceHistorySummaryEntity {
     this.leaveDays,
     this.weekendDays,
     this.totalWorkHours,
+    this.totalDelayMinutes,
+    this.delayFormatted,
+    this.delayDetails,
   });
 
   final num? totalDays;
@@ -56,4 +67,7 @@ class AttendanceHistorySummaryEntity {
   final num? leaveDays;
   final num? weekendDays;
   final num? totalWorkHours;
+  final num? totalDelayMinutes;
+  final String? delayFormatted;
+  final AttendanceDelayDetailsEntity? delayDetails;
 }

@@ -18,8 +18,6 @@ import 'package:serv5_hub/features/auth/domain/entities/current_user.dart';
 import 'package:serv5_hub/features/auth/domain/repo/auth_repo.dart';
 import 'package:serv5_hub/features/auth/domain/usecases/get_current_user_usecase.dart';
 import 'package:serv5_hub/features/auth/domain/usecases/logout_usecase.dart';
-import 'package:serv5_hub/features/auth/domain/usecases/request_password_reset_usecase.dart';
-import 'package:serv5_hub/features/auth/domain/usecases/reset_password_usecase.dart';
 import 'package:serv5_hub/features/auth/domain/usecases/sign_in_usecase.dart';
 import 'package:serv5_hub/features/auth/presentation/manager/auth_cubit.dart';
 import 'package:serv5_hub/features/profile/presentation/view/profile_view.dart';
@@ -39,15 +37,6 @@ class _LogoutRepo implements AuthRepo {
 
   @override
   Future<void> logout() async {}
-
-  @override
-  Future<void> requestPasswordReset(String identifier) async {}
-
-  @override
-  Future<void> resetPassword({
-    required String password,
-    required String confirmation,
-  }) async {}
 }
 
 class _EmptyTokenStorage extends TokenStorageService {
@@ -79,8 +68,6 @@ void main() {
         tokenStorage: _EmptyTokenStorage(),
         prefsHelper: prefs,
       ),
-      requestPasswordResetUseCase: RequestPasswordResetUseCase(repository),
-      resetPasswordUseCase: ResetPasswordUseCase(repository),
     );
     addTearDown(themeCubit.close);
     addTearDown(authCubit.close);

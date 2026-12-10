@@ -9,8 +9,6 @@ import '../../data/models/current_user_model.dart';
 import '../../domain/entities/current_user.dart';
 import '../../domain/usecases/get_current_user_usecase.dart';
 import '../../domain/usecases/logout_usecase.dart';
-import '../../domain/usecases/request_password_reset_usecase.dart';
-import '../../domain/usecases/reset_password_usecase.dart';
 import '../../domain/usecases/sign_in_usecase.dart';
 import 'auth_state.dart';
 
@@ -20,8 +18,6 @@ class AuthCubit extends Cubit<AuthState> {
     required this._getCurrentUserUseCase,
     required this._logoutUseCase,
     required AuthSessionManager sessionManager,
-    required this._requestPasswordResetUseCase,
-    required this._resetPasswordUseCase,
   }) : super(const AuthInitial()) {
     _sessionManager = sessionManager;
   }
@@ -31,8 +27,6 @@ class AuthCubit extends Cubit<AuthState> {
   final LogoutUseCase _logoutUseCase;
   late final AuthSessionManager _sessionManager;
   bool _isLoggingOut = false;
-  final RequestPasswordResetUseCase _requestPasswordResetUseCase;
-  final ResetPasswordUseCase _resetPasswordUseCase;
 
   Future<bool> signIn({
     required String identifier,
@@ -119,8 +113,14 @@ class AuthCubit extends Cubit<AuthState> {
           phone: trimmedPhone.isEmpty ? null : trimmedPhone,
           company: current.profile.company,
           branch: current.profile.branch,
+          team: current.profile.team,
           isDeviceBound: current.profile.isDeviceBound,
         ),
+        numericId: current.numericId,
+        managedTeams: current.managedTeams,
+        permissions: current.permissions,
+        teamId: current.teamId,
+        team: current.team,
       ),
     );
   }
@@ -178,41 +178,5 @@ class AuthCubit extends Cubit<AuthState> {
 
   Future<void> _clearSession() async {
     await _sessionManager.clearSession();
-  }
-
-  Future<bool> requestPasswordReset(String identifier) async {
-    emit(const AuthSubmitting());
-    try {
-      await _requestPasswordResetUseCase(identifier);
-      emit(const AuthPasswordResetRequested());
-      return true;
-    } on Failure catch (failure) {
-      emit(AuthFailure(failure.errorMessage));
-      return false;
-    } catch (error) {
-      emit(AuthFailure(error.toString()));
-      return false;
-    }
-  }
-
-  Future<bool> resetPassword({
-    required String password,
-    required String confirmation,
-  }) async {
-    emit(const AuthSubmitting());
-    try {
-      await _resetPasswordUseCase(
-        password: password,
-        confirmation: confirmation,
-      );
-      emit(const AuthPasswordReset());
-      return true;
-    } on Failure catch (failure) {
-      emit(AuthFailure(failure.errorMessage));
-      return false;
-    } catch (error) {
-      emit(AuthFailure(error.toString()));
-      return false;
-    }
   }
 }

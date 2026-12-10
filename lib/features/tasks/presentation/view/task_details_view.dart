@@ -165,6 +165,24 @@ class _DetailsHeader extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
+        SizedBox(
+          width: 42.r,
+          height: 42.r,
+          child: IconButton(
+            onPressed: context.pop,
+            tooltip: 'tasks.back'.tr(),
+            style: IconButton.styleFrom(
+              backgroundColor: colors.surface,
+              foregroundColor: colors.onBackground,
+              side: BorderSide(color: colors.border),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(15.r),
+              ),
+            ),
+            icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18.r),
+          ),
+        ),
+        SizedBox(width: 12.w),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,27 +208,6 @@ class _DetailsHeader extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ),
-        SizedBox(width: 12.w),
-        SizedBox(
-          width: 42.r,
-          height: 42.r,
-          child: IconButton(
-            onPressed: context.pop,
-            tooltip: 'tasks.back'.tr(),
-            style: IconButton.styleFrom(
-              backgroundColor: colors.surface,
-              foregroundColor: colors.onBackground,
-              side: BorderSide(color: colors.border),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(15.r),
-              ),
-            ),
-            icon: IconTheme(
-              data: IconThemeData(size: 16.r),
-              child: const BackButtonIcon(),
-            ),
           ),
         ),
       ],

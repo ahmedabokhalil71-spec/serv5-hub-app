@@ -9,7 +9,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
 
-  for (final String role in <String>['employee', 'hr', 'admin']) {
+  for (final String role in <String>['employee', 'hr']) {
     test('blocks direct absences navigation for $role', () async {
       final AuthSessionManager manager = await _session(role);
       expect(
@@ -22,30 +22,61 @@ void main() {
     });
   }
 
-  test('allows direct absences navigation for super admin', () async {
-    final AuthSessionManager manager = await _session('super_admin');
+  for (final String role in <String>['admin', 'super_admin']) {
+    test('allows direct absences navigation for $role', () async {
+      final AuthSessionManager manager = await _session(role);
+      expect(
+        AppRouter.evaluateRedirect(
+          matchedLocation: AppRoutes.absences,
+          sessionManager: manager,
+        ),
+        isNull,
+      );
+    });
+  }
+
+  test('allows attendance overview for admin and super_admin only', () async {
+    final AuthSessionManager employee = await _session('employee');
     expect(
       AppRouter.evaluateRedirect(
-        matchedLocation: AppRoutes.absences,
-        sessionManager: manager,
+        matchedLocation: AppRoutes.attendanceOverview,
+        sessionManager: employee,
       ),
-      isNull,
+      AppRoutes.home,
     );
-  });
-
-  test('restricts attendance overview to super admin', () async {
     final AuthSessionManager admin = await _session('admin');
     expect(
       AppRouter.evaluateRedirect(
         matchedLocation: AppRoutes.attendanceOverview,
         sessionManager: admin,
       ),
-      AppRoutes.home,
+      isNull,
     );
     final AuthSessionManager superAdmin = await _session('super_admin');
     expect(
       AppRouter.evaluateRedirect(
         matchedLocation: AppRoutes.attendanceOverview,
+        sessionManager: superAdmin,
+      ),
+      isNull,
+    );
+  });
+
+  test('restricts early checkout requests strictly to super_admin', () async {
+    for (final String role in <String>['employee', 'admin']) {
+      final AuthSessionManager manager = await _session(role);
+      expect(
+        AppRouter.evaluateRedirect(
+          matchedLocation: AppRoutes.earlyCheckoutRequests,
+          sessionManager: manager,
+        ),
+        AppRoutes.home,
+      );
+    }
+    final AuthSessionManager superAdmin = await _session('super_admin');
+    expect(
+      AppRouter.evaluateRedirect(
+        matchedLocation: AppRoutes.earlyCheckoutRequests,
         sessionManager: superAdmin,
       ),
       isNull,

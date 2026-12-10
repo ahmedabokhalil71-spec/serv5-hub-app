@@ -32,7 +32,7 @@ class CheckInRemoteDataSourceImpl implements CheckInRemoteDataSource {
     return _submitAttendance(
       endpoint: ApisEndpoints.checkOut,
       defaultFailureMessage: 'Check-out failed.',
-      includeWifi: false,
+      includeWifi: true,
     );
   }
 

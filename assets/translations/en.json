@@ -52,7 +52,10 @@
     "verifyStep": "Verify",
     "newPasswordStep": "New password",
     "doneStep": "Done",
-    "hide": "Hide"
+    "hide": "Hide",
+    "resetTokenLabel": "Reset token",
+    "resetTokenHint": "Enter the reset token from your email",
+    "resetTokenRequired": "Enter the reset token sent to your email."
   },
   "home": {
     "date": "Tuesday, 14 May 2024",
@@ -78,7 +81,8 @@
       "minimumDuration": "Check-out is available after completing the minimum work duration.",
       "minimumDurationWithTime": "Check-out is available at {time}.",
       "minimumDurationRemaining": "You can check out in {duration}.",
-      "availableNow": "You can check out now."
+      "availableNow": "You can check out now.",
+      "earlyCheckoutApproved": "Early check-out has been approved by Super Admin. You can check out now."
     },
     "notCheckedIn": "Not checked in",
     "scheduledStartMessage": "Your scheduled start time is 09:00 AM",
@@ -193,8 +197,7 @@
       "urgent": "Urgent",
       "high": "High",
       "medium": "Medium",
-      "low": "Low",
-      "urgent": "Urgent"
+      "low": "Low"
     },
     "status": {
       "pending": "Pending",
@@ -315,6 +318,28 @@
       "sessionExpired": "Your session expired. Please sign in again.",
       "forbidden": "You do not have permission to view absences.",
       "retry": "Retry"
+    },
+    "earlyCheckout": {
+      "requestAction": "Request early check-out",
+      "requestTitle": "Request early check-out",
+      "requestDescription": "Submit an early check-out request before completing 5 hours. Super Admin approval is required.",
+      "reasonHint": "Enter the reason for early check-out",
+      "reasonRequired": "Please enter a reason for early check-out.",
+      "submit": "Submit request",
+      "submitting": "Submitting early check-out request...",
+      "requestSubmitted": "Early check-out request submitted successfully.",
+      "requestsEntry": "Early check-out requests",
+      "requestsTitle": "Early check-out requests",
+      "emptyRequests": "No early check-out requests found.",
+      "forbidden": "Only Super Admin can manage early check-out requests.",
+      "approve": "Approve",
+      "reject": "Reject",
+      "approveTitle": "Approve early check-out",
+      "rejectTitle": "Reject early check-out",
+      "decisionReasonHint": "Decision note (optional)",
+      "approvedBanner": "Early check-out approved — you can check out now",
+      "pendingBanner": "Early check-out request is pending approval",
+      "rejectedBanner": "Early check-out request was rejected"
     },
     "present": "Present",
     "late": "Late",

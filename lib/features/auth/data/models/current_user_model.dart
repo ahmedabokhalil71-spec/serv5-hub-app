@@ -33,7 +33,10 @@ class CurrentUserModel extends CurrentUser {
 
   factory CurrentUserModel.fromJson(Map<String, dynamic> json) {
     final Map<String, dynamic> envelopeData = _map(json['data']) ?? json;
-    final Map<String, dynamic> data = _map(envelopeData['user']) != null
+    final Map<String, dynamic> data =
+        _map(envelopeData['user']) != null ||
+            _map(envelopeData['profile']) != null ||
+            envelopeData.containsKey('role')
         ? envelopeData
         : json;
     final Map<String, dynamic>? nestedUser = _map(data['user']);
@@ -44,6 +47,18 @@ class CurrentUserModel extends CurrentUser {
         _map(data['profile']) ?? (isFlatUser ? data : const {});
     final Map<String, dynamic>? company = _map(profile['company']);
     final Map<String, dynamic>? branch = _map(profile['branch']);
+    final Map<String, dynamic>? profileTeam =
+        _map(profile['team']) ?? _map(user['team']);
+
+    final String resolvedRole =
+        _nullableString(data['role']) ??
+        _nullableString(user['role']) ??
+        _nullableString(user['type']) ??
+        '';
+    final Map<String, dynamic> resolvedPermissions =
+        _map(data['permissions']) ??
+        _map(user['permissions']) ??
+        const <String, dynamic>{};
 
     return CurrentUserModel(
       id: user['id']?.toString() ?? '',
@@ -55,10 +70,11 @@ class CurrentUserModel extends CurrentUser {
           '',
       email: user['email']?.toString() ?? '',
       name: user['name']?.toString() ?? '',
-      role: user['role']?.toString() ?? user['type']?.toString() ?? '',
+      role: resolvedRole,
       isActive: _bool(user['is_active']),
       profile: CurrentUserProfile(
-        phone: _nullableString(profile['phone']),
+        phone:
+            _nullableString(profile['phone']) ?? _nullableString(user['phone']),
         company: company == null
             ? null
             : Company(
@@ -72,19 +88,29 @@ class CurrentUserModel extends CurrentUser {
                 id: _int(branch['id']),
                 name: branch['name']?.toString() ?? '',
               ),
+        team: profileTeam == null
+            ? null
+            : TeamInfo(
+                id: _int(profileTeam['id']),
+                name: profileTeam['name']?.toString() ?? '',
+              ),
         isDeviceBound: _bool(profile['is_device_bound']),
       ),
       numericId: _intOrNull(user['numeric_id']),
       managedTeams: user['managed_teams'] is List
           ? List<dynamic>.unmodifiable(user['managed_teams'] as List)
           : const <dynamic>[],
-      permissions: _map(user['permissions']) ?? const <String, dynamic>{},
-      teamId: _nullableString(user['team_id']),
-      team: _map(user['team']),
+      permissions: resolvedPermissions,
+      teamId:
+          _nullableString(user['team_id']) ??
+          _nullableString(profileTeam?['id']),
+      team: profileTeam,
     );
   }
 
   Map<String, dynamic> toJson() => <String, dynamic>{
+    'role': role,
+    'permissions': permissions,
     'user': <String, dynamic>{
       'id': id,
       'employee_id': employeeId,
@@ -112,6 +138,12 @@ class CurrentUserModel extends CurrentUser {
           : <String, dynamic>{
               'id': profile.branch!.id,
               'name': profile.branch!.name,
+            },
+      'team': profile.team == null
+          ? null
+          : <String, dynamic>{
+              'id': profile.team!.id,
+              'name': profile.team!.name,
             },
       'is_device_bound': profile.isDeviceBound,
     },

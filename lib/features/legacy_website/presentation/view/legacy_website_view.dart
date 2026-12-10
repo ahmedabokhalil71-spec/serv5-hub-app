@@ -37,7 +37,7 @@ class LegacyWebsiteView extends StatelessWidget {
           leading: IconButton(
             key: const ValueKey<String>('legacy-website-back'),
             onPressed: () => unawaited(_handleBack(context)),
-            icon: const BackButtonIcon(),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded),
           ),
         ),
         body: BlocBuilder<LegacyWebsiteCubit, LegacyWebsiteState>(

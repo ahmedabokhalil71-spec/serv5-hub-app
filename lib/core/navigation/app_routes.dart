@@ -19,10 +19,11 @@ abstract class AppRoutes {
   static const String absencesName = 'attendanceAbsences';
   static const String attendanceOverview = '/attendance/overview';
   static const String attendanceOverviewName = 'attendanceOverview';
+  static const String earlyCheckoutRequests =
+      '/attendance/early-checkout-requests';
+  static const String earlyCheckoutRequestsName = 'earlyCheckoutRequests';
   static const String legacyWebsiteCheckIn = '/legacy-website-checkin';
   static const String legacyWebsiteCheckInName = 'legacyWebsiteCheckIn';
-  static const String forgotPassword = '/forgot-password';
-  static const String resetPassword = '/reset-password';
   static const String profile = '/profile';
   static const String personalInformation = '/profile/personal-information';
   static const String employmentDetails = '/profile/employment-details';

@@ -6,6 +6,7 @@ class AttendanceDetailsState {
     this.checkInTime,
     this.checkOutTime,
     this.workingDuration = Duration.zero,
+    this.formattedDate,
     this.showHistory = false,
     this.historyPage,
     this.isHistoryLoading = false,
@@ -21,6 +22,7 @@ class AttendanceDetailsState {
   final DateTime? checkInTime;
   final DateTime? checkOutTime;
   final Duration workingDuration;
+  final String? formattedDate;
   final bool showHistory;
   final AttendanceHistoryPageEntity? historyPage;
   final bool isHistoryLoading;
@@ -53,6 +55,7 @@ class AttendanceDetailsState {
       checkInTime: checkInTime,
       checkOutTime: checkOutTime,
       workingDuration: workingDuration ?? this.workingDuration,
+      formattedDate: formattedDate,
       showHistory: showHistory ?? this.showHistory,
       historyPage: clearHistoryPage ? null : historyPage ?? this.historyPage,
       isHistoryLoading: isHistoryLoading ?? this.isHistoryLoading,
@@ -82,6 +85,7 @@ class AttendanceDetailsState {
           checkInTime == other.checkInTime &&
           checkOutTime == other.checkOutTime &&
           workingDuration == other.workingDuration &&
+          formattedDate == other.formattedDate &&
           showHistory == other.showHistory &&
           historyPage == other.historyPage &&
           isHistoryLoading == other.isHistoryLoading &&
@@ -98,6 +102,7 @@ class AttendanceDetailsState {
     checkInTime,
     checkOutTime,
     workingDuration,
+    formattedDate,
     showHistory,
     historyPage,
     isHistoryLoading,

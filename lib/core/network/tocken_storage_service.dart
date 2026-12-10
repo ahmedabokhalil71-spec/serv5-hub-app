@@ -30,8 +30,7 @@ class TokenStorageService {
     final String trimmed = raw.trim();
     if (trimmed.isEmpty) return null;
 
-    final String normalizedIso =
-        trimmed.contains(' ') && !trimmed.contains('T')
+    final String normalizedIso = trimmed.contains(' ') && !trimmed.contains('T')
         ? trimmed.replaceFirst(' ', 'T')
         : trimmed;
 
@@ -65,7 +64,8 @@ class TokenStorageService {
     return null;
   }
 
-  AndroidOptions _getAndroidOptions() => const AndroidOptions();
+  AndroidOptions _getAndroidOptions() =>
+      const AndroidOptions(resetOnError: true);
 
   IOSOptions _getIOSOptions() =>
       const IOSOptions(accessibility: KeychainAccessibility.first_unlock);
@@ -110,8 +110,8 @@ class TokenStorageService {
       await deleteToken();
       return;
     }
-    _cachedAccessToken = trimmed;
     await _write(_accessTokenKey, trimmed);
+    _cachedAccessToken = trimmed;
   }
 
   Future<String?> getToken() async {
@@ -143,8 +143,8 @@ class TokenStorageService {
       await deleteRefreshToken();
       return;
     }
-    _cachedRefreshToken = trimmed;
     await _write(_refreshTokenKey, trimmed);
+    _cachedRefreshToken = trimmed;
   }
 
   Future<String?> getRefreshToken() async {
@@ -177,20 +177,28 @@ class TokenStorageService {
     await saveToken(accessToken);
     if (refreshToken != null && refreshToken.trim().isNotEmpty) {
       await saveRefreshToken(refreshToken);
+    } else {
+      await deleteRefreshToken();
     }
     if (accessExpiresAt != null && accessExpiresAt.trim().isNotEmpty) {
       final String normalized =
           parseBackendUtc(accessExpiresAt)?.toIso8601String() ??
           accessExpiresAt.trim();
+      await _write(_accessExpiresAtKey, normalized);
       _cachedAccessExpiresAt = normalized;
-      await _write(_accessExpiresAtKey, _cachedAccessExpiresAt!);
+    } else {
+      _cachedAccessExpiresAt = null;
+      await _delete(_accessExpiresAtKey);
     }
     if (refreshExpiresAt != null && refreshExpiresAt.trim().isNotEmpty) {
       final String normalized =
           parseBackendUtc(refreshExpiresAt)?.toIso8601String() ??
           refreshExpiresAt.trim();
+      await _write(_refreshExpiresAtKey, normalized);
       _cachedRefreshExpiresAt = normalized;
-      await _write(_refreshExpiresAtKey, _cachedRefreshExpiresAt!);
+    } else if (refreshToken != null && refreshToken.trim().isNotEmpty) {
+      _cachedRefreshExpiresAt = null;
+      await _delete(_refreshExpiresAtKey);
     }
   }
 
@@ -271,12 +279,20 @@ class TokenStorageService {
   Future<bool> hasValidSessionCredentials() async {
     final accessToken = await getAccessToken();
     final refreshToken = await getRefreshToken();
-    if ((accessToken == null || accessToken.isEmpty) &&
-        (refreshToken == null || refreshToken.isEmpty)) {
+    final bool hasAccess = accessToken != null && accessToken.isNotEmpty;
+    final bool hasRefresh = refreshToken != null && refreshToken.isNotEmpty;
+    if (!hasAccess && !hasRefresh) {
       return false;
     }
 
-    if (await isRefreshTokenExpired()) {
+    if (hasRefresh) {
+      if (await isRefreshTokenExpired()) {
+        return false;
+      }
+      return true;
+    }
+
+    if (await isAccessTokenExpired(clockSkew: Duration.zero)) {
       return false;
     }
 

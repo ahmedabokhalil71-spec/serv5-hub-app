@@ -98,9 +98,7 @@ class AttendanceOverviewRecordCard extends StatelessWidget {
                 child: _RecordValue(
                   icon: Icons.hourglass_bottom_rounded,
                   label: 'attendance.overview.delay'.tr(),
-                  value: record.delayMinutes == null
-                      ? '—'
-                      : '${record.delayMinutes} ${'attendance.overview.minutes'.tr()}',
+                  value: _delayLabel(context, record),
                 ),
               ),
               SizedBox(width: 8.w),
@@ -116,6 +114,20 @@ class AttendanceOverviewRecordCard extends StatelessWidget {
         ],
       ),
     );
+  }
+
+  static String _delayLabel(
+    BuildContext context,
+    AttendanceOverviewRecordEntity record,
+  ) {
+    final String? localized = record.delayDetails?.localized(
+      context.locale.languageCode,
+    );
+    if (localized != null && localized.isNotEmpty) return localized;
+    final String? formatted = record.delayFormatted?.trim();
+    if (formatted != null && formatted.isNotEmpty) return formatted;
+    if (record.delayMinutes == null) return '—';
+    return '${record.delayMinutes} ${'attendance.overview.minutes'.tr()}';
   }
 
   static String _formattedDate(BuildContext context, String? rawDate) {

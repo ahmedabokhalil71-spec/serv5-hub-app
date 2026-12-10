@@ -5,13 +5,31 @@ abstract class Failure {
     this.errorMessage, {
     this.errorCode,
     this.fieldErrors = const {},
+    this.details = const {},
   });
 
   final String errorMessage;
   final String? errorCode;
   final Map<String, List<String>> fieldErrors;
+  final Map<String, dynamic> details;
 
   int? get statusCode => null;
+
+  int? get remainingSeconds {
+    final dynamic raw =
+        details['remaining_seconds'] ?? fieldErrors['remaining_seconds']?.first;
+    if (raw is int) return raw;
+    if (raw is num) return raw.toInt();
+    return raw is String ? int.tryParse(raw.trim()) : null;
+  }
+
+  String? get checkoutEligibleAt {
+    final dynamic raw =
+        details['checkout_eligible_at'] ??
+        fieldErrors['checkout_eligible_at']?.first;
+    if (raw is String && raw.trim().isNotEmpty) return raw.trim();
+    return null;
+  }
 
   bool get isCancelled =>
       this is RequestCancelledFailure || errorCode == 'request_cancelled';
@@ -22,8 +40,7 @@ bool isRequestCancelledError(Object error) {
     return error.isCancelled;
   }
   if (error is DioException) {
-    return error.type == DioExceptionType.cancel ||
-        CancelToken.isCancel(error);
+    return error.type == DioExceptionType.cancel || CancelToken.isCancel(error);
   }
   return false;
 }
@@ -34,6 +51,7 @@ class ServerFailure extends Failure {
     this.statusCode,
     super.errorCode,
     super.fieldErrors = const {},
+    super.details = const {},
   });
 
   @override
@@ -62,6 +80,7 @@ class ServerFailure extends Failure {
       String? extractedMessage;
       String? extractedCode;
       final Map<String, List<String>> extractedFieldErrors = {};
+      final Map<String, dynamic> extractedDetails = {};
 
       final dynamic errorObj = responseData['error'];
       if (errorObj is Map<String, dynamic>) {
@@ -73,6 +92,8 @@ class ServerFailure extends Failure {
         final dynamic details = errorObj['details'];
         if (details is Map) {
           details.forEach((key, value) {
+            final String normalizedKey = key.toString();
+            extractedDetails[normalizedKey] = value;
             if (value is List) {
               final messages = value
                   .whereType<String>()
@@ -80,10 +101,12 @@ class ServerFailure extends Failure {
                   .where((s) => s.isNotEmpty)
                   .toList();
               if (messages.isNotEmpty) {
-                extractedFieldErrors[key.toString()] = messages;
+                extractedFieldErrors[normalizedKey] = messages;
               }
             } else if (value is String && value.trim().isNotEmpty) {
-              extractedFieldErrors[key.toString()] = [value.trim()];
+              extractedFieldErrors[normalizedKey] = [value.trim()];
+            } else if (value is num) {
+              extractedFieldErrors[normalizedKey] = [value.toString()];
             }
           });
         }
@@ -94,13 +117,6 @@ class ServerFailure extends Failure {
         }
       }
 
-      if (extractedFieldErrors.isNotEmpty) {
-        final firstFieldMessages = extractedFieldErrors.values.first;
-        if (firstFieldMessages.isNotEmpty) {
-          extractedMessage = firstFieldMessages.first;
-        }
-      }
-
       if (extractedMessage == null || extractedMessage.isEmpty) {
         final dynamic topMessage = responseData['message'];
         if (topMessage is String && topMessage.trim().isNotEmpty) {
@@ -108,7 +124,7 @@ class ServerFailure extends Failure {
         }
       }
 
-      if (extractedFieldErrors.isEmpty && responseData['errors'] is Map) {
+      if (responseData['errors'] is Map) {
         final Map errorsMap = responseData['errors'] as Map;
         errorsMap.forEach((key, value) {
           if (value is List) {
@@ -122,8 +138,13 @@ class ServerFailure extends Failure {
             }
           }
         });
-        if (extractedFieldErrors.isNotEmpty) {
-          extractedMessage = extractedFieldErrors.values.first.first;
+      }
+
+      if ((extractedMessage == null || extractedMessage.isEmpty) &&
+          extractedFieldErrors.isNotEmpty) {
+        final firstFieldMessages = extractedFieldErrors.values.first;
+        if (firstFieldMessages.isNotEmpty) {
+          extractedMessage = firstFieldMessages.first;
         }
       }
 
@@ -134,6 +155,7 @@ class ServerFailure extends Failure {
             statusCode: 401,
             errorCode: extractedCode,
             fieldErrors: extractedFieldErrors,
+            details: extractedDetails,
           );
         }
         return ServerFailure(
@@ -141,6 +163,7 @@ class ServerFailure extends Failure {
           statusCode: statusCode,
           errorCode: extractedCode,
           fieldErrors: extractedFieldErrors,
+          details: extractedDetails,
         );
       }
     }
@@ -165,13 +188,13 @@ class UnauthorizedFailure extends ServerFailure {
     super.statusCode = 401,
     super.errorCode,
     super.fieldErrors = const {},
+    super.details = const {},
   });
 }
 
 class RequestCancelledFailure extends ServerFailure {
-  const RequestCancelledFailure([
-    super.errorMessage = 'Request was cancelled',
-  ]) : super(errorCode: 'request_cancelled');
+  const RequestCancelledFailure([super.errorMessage = 'Request was cancelled'])
+    : super(errorCode: 'request_cancelled');
 }
 
 class LocalFailure extends Failure {

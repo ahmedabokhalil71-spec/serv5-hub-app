@@ -18,6 +18,8 @@ class AttendanceCard extends StatefulWidget {
     this.checkInTime,
     this.checkOutTime,
     this.branchName,
+    this.isEarlyCheckoutApproved = false,
+    this.earlyCheckoutStatus,
     super.key,
   });
 
@@ -31,6 +33,8 @@ class AttendanceCard extends StatefulWidget {
   final DateTime? checkInTime;
   final DateTime? checkOutTime;
   final String? branchName;
+  final bool isEarlyCheckoutApproved;
+  final String? earlyCheckoutStatus;
 
   @override
   State<AttendanceCard> createState() => _AttendanceCardState();
@@ -206,6 +210,16 @@ class _AttendanceCardState extends State<AttendanceCard> {
 
                 SizedBox(height: 18.h),
 
+                if (widget.isCheckedIn) ...<Widget>[
+                  _EarlyCheckoutStatusBanner(
+                    isApproved:
+                        widget.isEarlyCheckoutApproved ||
+                        widget.earlyCheckoutStatus?.trim().toLowerCase() ==
+                            'approved',
+                    status: widget.earlyCheckoutStatus,
+                  ),
+                ],
+
                 // زر الحضور والانصراف
                 if (!widget.isCheckedOut)
                   SizedBox(
@@ -276,6 +290,76 @@ class _AttendanceCardState extends State<AttendanceCard> {
     return '${hours.toString().padLeft(2, '0')}:'
         '${minutes.toString().padLeft(2, '0')}:'
         '${seconds.toString().padLeft(2, '0')}';
+  }
+}
+
+class _EarlyCheckoutStatusBanner extends StatelessWidget {
+  const _EarlyCheckoutStatusBanner({
+    required this.isApproved,
+    required this.status,
+  });
+
+  final bool isApproved;
+  final String? status;
+
+  @override
+  Widget build(BuildContext context) {
+    final AppColorsExtension colors = context.colors;
+    final String normalized = status?.trim().toLowerCase() ?? '';
+    final (IconData icon, String message, Color accent)? config = isApproved
+        ? (
+            Icons.verified_rounded,
+            'attendance.earlyCheckout.approvedBanner'.tr(),
+            AppColors.darkSuccess,
+          )
+        : switch (normalized) {
+            'pending' || 'requested' || 'waiting' => (
+              Icons.hourglass_top_rounded,
+              'attendance.earlyCheckout.pendingBanner'.tr(),
+              colors.secondary,
+            ),
+            'rejected' => (
+              Icons.cancel_outlined,
+              'attendance.earlyCheckout.rejectedBanner'.tr(),
+              colors.error,
+            ),
+            _ => null,
+          };
+
+    if (config == null) return const SizedBox.shrink();
+
+    return Container(
+      key: ValueKey<String>(
+        isApproved
+            ? 'early-checkout-approved-banner'
+            : 'early-checkout-$normalized-banner',
+      ),
+      width: double.infinity,
+      margin: EdgeInsets.only(bottom: 12.h),
+      padding: EdgeInsets.symmetric(horizontal: 12.w, vertical: 10.h),
+      decoration: BoxDecoration(
+        color: config.$3.withValues(alpha: 0.16),
+        borderRadius: BorderRadius.circular(12.r),
+        border: Border.all(color: config.$3.withValues(alpha: 0.55)),
+      ),
+      child: Row(
+        children: <Widget>[
+          Icon(config.$1, size: 18.r, color: config.$3),
+          SizedBox(width: 8.w),
+          Expanded(
+            child: Text(
+              config.$2,
+              style: FontStyles.sansSemiBold(
+                context,
+                fontSize: 12.sp,
+                color: colors.onBrand,
+                height: 1.35,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }
 

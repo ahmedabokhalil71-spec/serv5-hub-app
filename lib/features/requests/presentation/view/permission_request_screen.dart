@@ -37,17 +37,29 @@ class _PermissionRequestScreenState extends State<PermissionRequestScreen> {
     AppColorsExtension colors,
     ValueChanged<DateTime> onSelected,
   ) async {
+    final DateTime today = DateUtils.dateOnly(DateTime.now());
+    final DateTime lastDate = today.add(const Duration(days: 365));
+    final DateTime candidateInitial = DateUtils.dateOnly(
+      _selectedDate ?? today,
+    );
+    final DateTime initialDate = candidateInitial.isBefore(today)
+        ? today
+        : candidateInitial.isAfter(lastDate)
+        ? lastDate
+        : candidateInitial;
+
     final DateTime? picked = await showDatePicker(
       context: context,
-      initialDate: _selectedDate ?? DateTime.now(),
-      firstDate: DateTime.now(),
-      lastDate: DateTime.now().add(const Duration(days: 365)),
+      initialDate: initialDate,
+      firstDate: today,
+      lastDate: lastDate,
       builder: (context, child) {
+        final ThemeData baseTheme = Theme.of(context);
         return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.light(
-              primary: colors.brandNavy,
-              onPrimary: colors.onBrand,
+          data: baseTheme.copyWith(
+            colorScheme: baseTheme.colorScheme.copyWith(
+              primary: colors.isDark ? colors.primary : colors.brandNavy,
+              onPrimary: colors.isDark ? colors.onPrimary : colors.onBrand,
               surface: colors.surface,
               onSurface: colors.textPrimary,
             ),
@@ -57,10 +69,11 @@ class _PermissionRequestScreenState extends State<PermissionRequestScreen> {
       },
     );
     if (picked == null || !mounted) return;
+    final DateTime normalizedPicked = DateUtils.dateOnly(picked);
     setState(() {
-      _selectedDate = picked;
+      _selectedDate = normalizedPicked;
     });
-    onSelected(picked);
+    onSelected(normalizedPicked);
     if (!context.mounted) return;
     context.read<RequestsCubit>().clearSubmissionError();
   }
@@ -74,11 +87,12 @@ class _PermissionRequestScreenState extends State<PermissionRequestScreen> {
       context: context,
       initialTime: _selectedTime ?? TimeOfDay.now(),
       builder: (context, child) {
+        final ThemeData baseTheme = Theme.of(context);
         return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.light(
-              primary: colors.brandNavy,
-              onPrimary: colors.onBrand,
+          data: baseTheme.copyWith(
+            colorScheme: baseTheme.colorScheme.copyWith(
+              primary: colors.isDark ? colors.primary : colors.brandNavy,
+              onPrimary: colors.isDark ? colors.onPrimary : colors.onBrand,
               surface: colors.surface,
               onSurface: colors.textPrimary,
             ),
@@ -301,32 +315,8 @@ class _PermissionRequestScreenState extends State<PermissionRequestScreen> {
 
   Widget _buildHeader(BuildContext context, AppColorsExtension colors) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              'requests.newRequest'.tr(),
-              style: FontStyles.sansMedium(
-                context,
-                fontSize: 13.sp,
-                color: colors.textSecondary,
-              ),
-            ),
-            SizedBox(height: 2.h),
-            Text(
-              'requests.permission'.tr(),
-              style: FontStyles.sansBold(
-                context,
-                fontSize: 26.sp,
-                color: colors.onBackground,
-                letterSpacing: -0.5,
-              ),
-            ),
-          ],
-        ),
         InkWell(
           onTap: () => Navigator.maybePop(context),
           borderRadius: BorderRadius.circular(14.r),
@@ -337,10 +327,37 @@ class _PermissionRequestScreenState extends State<PermissionRequestScreen> {
               color: colors.border.withValues(alpha: 0.5),
               borderRadius: BorderRadius.circular(14.r),
             ),
-            child: IconTheme(
-              data: IconThemeData(color: colors.onBackground, size: 26.sp),
-              child: const BackButtonIcon(),
+            child: Icon(
+              Icons.arrow_back_ios_new_rounded,
+              color: colors.onBackground,
+              size: 20.sp,
             ),
+          ),
+        ),
+        SizedBox(width: 12.w),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'requests.newRequest'.tr(),
+                style: FontStyles.sansMedium(
+                  context,
+                  fontSize: 13.sp,
+                  color: colors.textSecondary,
+                ),
+              ),
+              SizedBox(height: 2.h),
+              Text(
+                'requests.permission'.tr(),
+                style: FontStyles.sansBold(
+                  context,
+                  fontSize: 26.sp,
+                  color: colors.onBackground,
+                  letterSpacing: -0.5,
+                ),
+              ),
+            ],
           ),
         ),
       ],

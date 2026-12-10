@@ -14,13 +14,8 @@ import '../manager/auth_state.dart';
 import 'widgets/auth_brand.dart';
 
 class LoginView extends StatefulWidget {
-  const LoginView({
-    this.showResetSuccess = false,
-    this.showSessionExpired = false,
-    super.key,
-  });
+  const LoginView({this.showSessionExpired = false, super.key});
 
-  final bool showResetSuccess;
   final bool showSessionExpired;
 
   @override
@@ -32,6 +27,7 @@ class _LoginViewState extends State<LoginView> {
   final TextEditingController _passwordController = TextEditingController();
 
   bool _obscurePassword = true;
+  bool _rememberMe = true;
 
   @override
   void initState() {
@@ -45,11 +41,6 @@ class _LoginViewState extends State<LoginView> {
           context: context,
           message: 'login.sessionExpired'.tr(),
           isError: true,
-        );
-      } else if (widget.showResetSuccess) {
-        CustomSnackBar.show(
-          context: context,
-          message: 'login.passwordUpdated'.tr(),
         );
       }
     });
@@ -69,7 +60,7 @@ class _LoginViewState extends State<LoginView> {
     final bool signedIn = await context.read<AuthCubit>().signIn(
       identifier: _emailController.text.trim(),
       password: _passwordController.text,
-      rememberMe: true,
+      rememberMe: _rememberMe,
     );
 
     if (!mounted) return;
@@ -163,11 +154,11 @@ class _LoginViewState extends State<LoginView> {
                     TextField(
                       controller: _emailController,
                       keyboardType: TextInputType.emailAddress,
-                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.start,
                       style: FontStyles.sansRegular(
                         context,
                         fontSize: 13.sp,
-                        color: context.colors.textSecondary,
+                        color: context.colors.textPrimary,
                       ),
                       decoration: InputDecoration(
                         hintText: 'login.emailHint'.tr(),
@@ -198,7 +189,7 @@ class _LoginViewState extends State<LoginView> {
                     TextField(
                       controller: _passwordController,
                       obscureText: _obscurePassword,
-                      textDirection: TextDirection.ltr,
+                      textAlign: TextAlign.start,
                       style: FontStyles.sansRegular(
                         context,
                         fontSize: 13.sp,
@@ -209,14 +200,16 @@ class _LoginViewState extends State<LoginView> {
                         hintStyle: FontStyles.sansRegular(
                           context,
                           fontSize: 13.sp,
-                          color: context.colors.textPrimary,
+                          color: context.colors.textSecondary,
                         ),
                         suffixIcon: TextButton(
                           onPressed: () => setState(
                             () => _obscurePassword = !_obscurePassword,
                           ),
                           child: Text(
-                            'login.show'.tr(),
+                            _obscurePassword
+                                ? 'login.show'.tr()
+                                : 'login.hide'.tr(),
                             style: FontStyles.sansBold(
                               context,
                               fontSize: 12.sp,
@@ -239,7 +232,48 @@ class _LoginViewState extends State<LoginView> {
                       ),
                     ),
 
-                    SizedBox(height: 34.h),
+                    SizedBox(height: 10.h),
+
+                    Row(
+                      children: [
+                        InkWell(
+                          onTap: () =>
+                              setState(() => _rememberMe = !_rememberMe),
+                          borderRadius: BorderRadius.circular(8.r),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              SizedBox(
+                                width: 24.w,
+                                height: 24.w,
+                                child: Checkbox(
+                                  key: const ValueKey<String>(
+                                    'login-remember-me',
+                                  ),
+                                  value: _rememberMe,
+                                  onChanged: (bool? value) => setState(
+                                    () => _rememberMe = value ?? false,
+                                  ),
+                                  materialTapTargetSize:
+                                      MaterialTapTargetSize.shrinkWrap,
+                                ),
+                              ),
+                              SizedBox(width: 8.w),
+                              Text(
+                                'login.remember'.tr(),
+                                style: FontStyles.sansMedium(
+                                  context,
+                                  fontSize: 12.sp,
+                                  color: context.colors.textSecondary,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+
+                    SizedBox(height: 24.h),
 
                     SizedBox(
                       height: 51.h,

@@ -45,12 +45,26 @@ class HomeView extends StatelessWidget {
           _showMessage(context, _failureMessage(checkInState.failure));
         } else if (checkInState is AttendanceLoadFailure) {
           _showMessage(context, _failureMessage(checkInState.failure));
+        } else if (checkInState is EarlyCheckoutRequestSuccess) {
+          final String message = checkInState.message?.trim() ?? '';
+          _showMessage(
+            context,
+            message.isEmpty
+                ? 'attendance.earlyCheckout.requestSubmitted'.tr()
+                : message,
+          );
+        } else if (checkInState is EarlyCheckoutRequestFailure) {
+          _showMessage(context, _failureMessage(checkInState.failure));
         }
       },
       builder: (BuildContext context, CheckInState checkInState) {
         return BlocBuilder<HomeCubit, HomeState>(
           builder: (BuildContext context, HomeState state) {
             final attendance = state.attendanceRecord;
+            final String languageCode = context.locale.languageCode;
+            final String? formattedDate = attendance?.localizedFormattedDate(
+              languageCode,
+            );
             final bool canCheckOut = attendance?.canCheckOut ?? false;
             final String? checkoutMessage = state.isCheckedIn
                 ? _checkoutMessage(attendance)
@@ -58,15 +72,20 @@ class HomeView extends StatelessWidget {
             final bool isLoading =
                 checkInState is AttendanceLoading ||
                 checkInState is CheckInSubmitting ||
+                checkInState is EarlyCheckoutRequestSubmitting ||
                 checkInState is CheckInInitial;
             final bool isReady =
                 checkInState is AttendanceLoaded ||
                 checkInState is CheckInSuccess ||
-                checkInState is CheckInFailure;
+                checkInState is CheckInFailure ||
+                checkInState is EarlyCheckoutRequestSuccess ||
+                checkInState is EarlyCheckoutRequestFailure;
             final String loadingLabelKey = checkInState is CheckInSubmitting
                 ? checkInState.action == AttendanceAction.checkIn
                       ? 'home.checkingIn'
                       : 'home.checkingOut'
+                : checkInState is EarlyCheckoutRequestSubmitting
+                ? 'attendance.earlyCheckout.submitting'
                 : 'home.loadingAttendance';
 
             return Scaffold(
@@ -86,6 +105,7 @@ class HomeView extends StatelessWidget {
                         HomeHeader(
                           userName: state.userName,
                           greetingPeriod: state.greetingPeriod,
+                          formattedDate: formattedDate,
                         ),
                         SizedBox(height: 12.h),
                         AttendanceCard(
@@ -99,11 +119,15 @@ class HomeView extends StatelessWidget {
                             context,
                             isCheckedIn: state.isCheckedIn,
                             canCheckOut: canCheckOut,
+                            checkoutReason: attendance?.checkoutReason,
                             checkoutMessage: checkoutMessage,
                           ),
                           checkInTime: state.checkInTime,
                           checkOutTime: state.checkOutTime,
                           branchName: attendance?.branch?.name,
+                          isEarlyCheckoutApproved:
+                              attendance?.isEarlyCheckoutApproved ?? false,
+                          earlyCheckoutStatus: attendance?.earlyCheckoutStatus,
                         ),
                         SizedBox(height: 12.h),
                         AppButton(
@@ -146,8 +170,10 @@ class HomeView extends StatelessWidget {
                           checkOutTime: state.checkOutTime,
                           attendanceStatusLabel: attendance?.statusLabel,
                           delayMinutes: attendance?.delayMinutes,
-                          // checkInDistanceMeters:
-                          //     attendance?.checkInDistanceMeters,
+                          delayFormatted: attendance?.delayFormatted,
+                          delayDetails: attendance?.delayDetails,
+                          checkInDistanceMeters:
+                              attendance?.checkInDistanceMeters,
                           checkOutDistanceMeters:
                               attendance?.checkOutDistanceMeters,
                           branchName: attendance?.branch?.name,
@@ -171,6 +197,7 @@ class HomeView extends StatelessWidget {
                                     .toString(),
                               'duration': state.workingDuration.inSeconds
                                   .toString(),
+                              'formattedDate': ?formattedDate,
                             },
                           ),
                         ),
@@ -192,6 +219,8 @@ class HomeView extends StatelessWidget {
     return switch (attendance?.checkoutReason) {
       'not_checked_in' => 'home.checkoutReasons.notCheckedIn'.tr(),
       'already_checked_out' => 'home.checkoutReasons.alreadyCheckedOut'.tr(),
+      'super_admin_approved_early_checkout' =>
+        'home.checkoutReasons.earlyCheckoutApproved'.tr(),
       'minimum_work_duration_not_completed' => _minimumDurationMessage(
         remainingSeconds: attendance?.remainingSeconds,
         eligibleAt: attendance?.checkoutEligibleAt,
@@ -225,16 +254,16 @@ class HomeView extends StatelessWidget {
       return failure.errorMessage.tr();
     }
     if (failure.errorCode == 'MINIMUM_WORK_DURATION_NOT_COMPLETED') {
-      final String? eligibleAtValue =
-          failure.fieldErrors['checkout_eligible_at']?.first;
-      final String? remainingSecondsValue =
-          failure.fieldErrors['remaining_seconds']?.first;
-      return _minimumDurationMessage(
-        remainingSeconds: int.tryParse(remainingSecondsValue ?? ''),
-        eligibleAt: eligibleAtValue == null
-            ? null
-            : DateTime.tryParse(eligibleAtValue)?.toLocal(),
-      );
+      final String? eligibleAtValue = failure.checkoutEligibleAt;
+      final int? remainingSeconds = failure.remainingSeconds;
+      if (remainingSeconds != null || eligibleAtValue != null) {
+        return _minimumDurationMessage(
+          remainingSeconds: remainingSeconds,
+          eligibleAt: eligibleAtValue == null
+              ? null
+              : DateTime.tryParse(eligibleAtValue)?.toLocal(),
+        );
+      }
     }
     return failure.errorMessage;
   }
@@ -243,6 +272,7 @@ class HomeView extends StatelessWidget {
     BuildContext context, {
     required bool isCheckedIn,
     required bool canCheckOut,
+    required String? checkoutReason,
     required String? checkoutMessage,
   }) async {
     final CheckInCubit cubit = context.read<CheckInCubit>();
@@ -252,18 +282,44 @@ class HomeView extends StatelessWidget {
     }
 
     if (!canCheckOut) {
-      _showMessage(
-        context,
-        checkoutMessage ?? 'home.checkoutReasons.minimumDuration'.tr(),
+      final bool allowEarlyRequest =
+          checkoutReason == 'minimum_work_duration_not_completed';
+      final bool? requestEarly = await showDialog<bool>(
+        context: context,
+        builder: (BuildContext dialogContext) => AlertDialog(
+          title: Text('home.checkoutStatus'.tr()),
+          content: Text(
+            checkoutMessage ?? 'home.checkoutReasons.minimumDuration'.tr(),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(dialogContext).pop(false),
+              child: Text('close'.tr()),
+            ),
+            if (allowEarlyRequest)
+              TextButton(
+                onPressed: () => Navigator.of(dialogContext).pop(true),
+                child: Text('attendance.earlyCheckout.requestAction'.tr()),
+              ),
+          ],
+        ),
       );
+      if (requestEarly == true && context.mounted) {
+        await _showEarlyCheckoutRequestDialog(context);
+      }
       return;
     }
+
+    final String confirmationMessage =
+        checkoutReason == 'super_admin_approved_early_checkout'
+        ? 'home.checkoutReasons.earlyCheckoutApproved'.tr()
+        : 'home.checkoutReasons.availableNow'.tr();
 
     final bool? shouldCheckOut = await showDialog<bool>(
       context: context,
       builder: (BuildContext dialogContext) => AlertDialog(
         title: Text('home.checkoutStatus'.tr()),
-        content: Text('home.checkoutReasons.availableNow'.tr()),
+        content: Text(confirmationMessage),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
@@ -279,9 +335,89 @@ class HomeView extends StatelessWidget {
     if (shouldCheckOut == true && context.mounted) cubit.checkOut();
   }
 
+  static Future<void> _showEarlyCheckoutRequestDialog(
+    BuildContext context,
+  ) async {
+    final String? reason = await showDialog<String>(
+      context: context,
+      builder: (BuildContext dialogContext) =>
+          const _EarlyCheckoutRequestDialog(),
+    );
+    if (reason != null && reason.isNotEmpty && context.mounted) {
+      await context.read<CheckInCubit>().requestEarlyCheckout(reason: reason);
+    }
+  }
+
   static void _showMessage(BuildContext context, String message) {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text(message)));
+  }
+}
+
+class _EarlyCheckoutRequestDialog extends StatefulWidget {
+  const _EarlyCheckoutRequestDialog();
+
+  @override
+  State<_EarlyCheckoutRequestDialog> createState() =>
+      _EarlyCheckoutRequestDialogState();
+}
+
+class _EarlyCheckoutRequestDialogState
+    extends State<_EarlyCheckoutRequestDialog> {
+  final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final TextEditingController _reasonController = TextEditingController();
+
+  @override
+  void dispose() {
+    _reasonController.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    if (_formKey.currentState?.validate() != true) return;
+    Navigator.of(context).pop(_reasonController.text.trim());
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AlertDialog(
+      title: Text('attendance.earlyCheckout.requestTitle'.tr()),
+      content: Form(
+        key: _formKey,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Text('attendance.earlyCheckout.requestDescription'.tr()),
+            SizedBox(height: 12.h),
+            TextFormField(
+              controller: _reasonController,
+              maxLines: 3,
+              autovalidateMode: AutovalidateMode.onUserInteraction,
+              validator: (String? value) {
+                if (value == null || value.trim().isEmpty) {
+                  return 'attendance.earlyCheckout.reasonRequired'.tr();
+                }
+                return null;
+              },
+              decoration: InputDecoration(
+                hintText: 'attendance.earlyCheckout.reasonHint'.tr(),
+              ),
+            ),
+          ],
+        ),
+      ),
+      actions: <Widget>[
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: Text('cancel'.tr()),
+        ),
+        TextButton(
+          onPressed: _submit,
+          child: Text('attendance.earlyCheckout.submit'.tr()),
+        ),
+      ],
+    );
   }
 }

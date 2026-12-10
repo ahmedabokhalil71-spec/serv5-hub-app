@@ -93,6 +93,11 @@ abstract class AppTheme {
 
       extensions: <ThemeExtension<dynamic>>[colors],
 
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (BuildContext context) =>
+            const Icon(Icons.arrow_back_ios_new_rounded),
+      ),
+
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         foregroundColor: colors.onBackground,

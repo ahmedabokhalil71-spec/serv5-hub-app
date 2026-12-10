@@ -60,11 +60,12 @@ class _LeaveRequestScreenState extends State<LeaveRequestScreen> {
       firstDate: firstDate,
       lastDate: lastDate,
       builder: (context, child) {
+        final ThemeData baseTheme = Theme.of(context);
         return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.light(
-              primary: colors.brandNavy,
-              onPrimary: colors.onBrand,
+          data: baseTheme.copyWith(
+            colorScheme: baseTheme.colorScheme.copyWith(
+              primary: colors.isDark ? colors.primary : colors.brandNavy,
+              onPrimary: colors.isDark ? colors.onPrimary : colors.onBrand,
               surface: colors.surface,
               onSurface: colors.textPrimary,
             ),
@@ -322,37 +323,8 @@ class _LeaveRequestScreenState extends State<LeaveRequestScreen> {
     bool isArabic,
   ) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              'requests.newRequest'.tr(),
-              style: FontStyles.sansMedium(
-                context,
-                fontSize: 13.sp,
-                color: colors.textSecondary,
-              ),
-            ),
-            SizedBox(height: 2.h),
-            Text(
-              _localized(
-                    isArabic ? selectedType?.nameAr : selectedType?.nameEn,
-                    selectedType?.name,
-                    'requests.leave'.tr(),
-                  ) ??
-                  'requests.leave'.tr(),
-              style: FontStyles.sansBold(
-                context,
-                fontSize: 26.sp,
-                color: colors.onBackground,
-                letterSpacing: -0.5,
-              ),
-            ),
-          ],
-        ),
         InkWell(
           onTap: () => Navigator.maybePop(context),
           borderRadius: BorderRadius.circular(14.r),
@@ -363,10 +335,42 @@ class _LeaveRequestScreenState extends State<LeaveRequestScreen> {
               color: colors.border.withValues(alpha: 0.5),
               borderRadius: BorderRadius.circular(14.r),
             ),
-            child: IconTheme(
-              data: IconThemeData(color: colors.onBackground, size: 26.sp),
-              child: const BackButtonIcon(),
+            child: Icon(
+              Icons.arrow_back_ios_new_rounded,
+              color: colors.onBackground,
+              size: 20.sp,
             ),
+          ),
+        ),
+        SizedBox(width: 12.w),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'requests.newRequest'.tr(),
+                style: FontStyles.sansMedium(
+                  context,
+                  fontSize: 13.sp,
+                  color: colors.textSecondary,
+                ),
+              ),
+              SizedBox(height: 2.h),
+              Text(
+                _localized(
+                      isArabic ? selectedType?.nameAr : selectedType?.nameEn,
+                      selectedType?.name,
+                      'requests.leave'.tr(),
+                    ) ??
+                    'requests.leave'.tr(),
+                style: FontStyles.sansBold(
+                  context,
+                  fontSize: 26.sp,
+                  color: colors.onBackground,
+                  letterSpacing: -0.5,
+                ),
+              ),
+            ],
           ),
         ),
       ],

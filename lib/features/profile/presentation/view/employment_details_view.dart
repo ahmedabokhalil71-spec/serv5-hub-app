@@ -22,11 +22,15 @@ class EmploymentDetailsView extends StatelessWidget {
           BlocBuilder<AuthCubit, AuthState>(
             builder: (BuildContext context, AuthState state) {
               final CurrentUser? user = userFromAuthState(state);
+              final String? teamName =
+                  user?.profile.team?.name ?? user?.team?['name']?.toString();
               final List<(String, String)> details = <(String, String)>[
                 ('profile.employeeId', user?.employeeId ?? '-'),
                 ('profile.jobTitle', user?.role ?? '-'),
                 ('profile.company', user?.profile.company?.name ?? '-'),
                 ('profile.branch', user?.profile.branch?.name ?? '-'),
+                if (teamName != null && teamName.trim().isNotEmpty)
+                  ('tasks.team', teamName.trim()),
                 (
                   'profile.status',
                   user?.isActive == true ? 'profile.statusValue'.tr() : '-',
