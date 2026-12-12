@@ -315,6 +315,23 @@ void main() {
       // Page 1 was reused from state.data; only page 2 had to be fetched.
       expect(repository.calls, hasLength(1));
       expect(repository.calls.single['page'], 2);
+
+      // Exporting a different preset range fetches from page 1 without
+      // mutating the visible screen filters.
+      repository.calls.clear();
+      final Either<Failure, AttendanceOverviewEntity> customExport = await cubit
+          .fetchAllRecordsForExport(
+            languageCode: 'en',
+            fromDate: '2026-11-25',
+            toDate: '2026-12-09',
+          );
+      expect(customExport.isRight(), isTrue);
+      expect(repository.calls, hasLength(2));
+      expect(repository.calls.first['fromDate'], '2026-11-25');
+      expect(repository.calls.first['toDate'], '2026-12-09');
+      expect(repository.calls.first['page'], 1);
+      expect(cubit.state.fromDate, '2026-12-09');
+      expect(cubit.state.toDate, '2026-12-09');
     },
   );
 }

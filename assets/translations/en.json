@@ -308,6 +308,18 @@
       "exportFailed": "Could not export the report. Please try again.",
       "reportGeneratedAt": "Generated",
       "statusFilter": "Status",
+      "employeeSummary": "Employee attendance summary",
+      "exportPreset": {
+        "subtitle": "Choose the report period",
+        "current": "Current filter",
+        "today": "Today",
+        "last7Days": "Last 7 days",
+        "last15Days": "Last 15 days",
+        "last30Days": "Last 30 days",
+        "thisMonth": "This month",
+        "custom": "Custom range",
+        "customHint": "Pick start and end dates"
+      },
       "delay": "Delay",
       "minutes": "min",
       "records": "Attendance records",

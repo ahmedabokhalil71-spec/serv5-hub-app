@@ -308,6 +308,18 @@
       "exportFailed": "تعذر تصدير التقرير. حاول مرة أخرى.",
       "reportGeneratedAt": "تاريخ الإصدار",
       "statusFilter": "الحالة",
+      "employeeSummary": "ملخص الحضور لكل موظف",
+      "exportPreset": {
+        "subtitle": "اختر الفترة الزمنية للتقرير",
+        "current": "النطاق الحالي",
+        "today": "اليوم",
+        "last7Days": "آخر 7 أيام",
+        "last15Days": "آخر 15 يوم",
+        "last30Days": "آخر 30 يوم",
+        "thisMonth": "هذا الشهر",
+        "custom": "مدة مخصصة",
+        "customHint": "اختر تاريخ البداية والنهاية"
+      },
       "delay": "التأخير",
       "minutes": "دقيقة",
       "records": "سجلات الحضور",

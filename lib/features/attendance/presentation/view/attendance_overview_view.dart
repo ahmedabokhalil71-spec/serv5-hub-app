@@ -514,6 +514,11 @@ class _AttendanceOverviewViewState extends State<AttendanceOverviewView> {
     AttendanceOverviewCubit cubit,
   ) async {
     if (_isExporting) return;
+    final (String, String)? exportRange = await _pickExportRange(state);
+    if (!mounted || exportRange == null) return;
+
+    final String exportFromDate = exportRange.$1;
+    final String exportToDate = exportRange.$2;
     final String languageCode = context.locale.languageCode;
     final AttendanceOverviewEmployeeEntity? selectedEmployee =
         state.selectedEmployee ??
@@ -532,6 +537,8 @@ class _AttendanceOverviewViewState extends State<AttendanceOverviewView> {
     try {
       final result = await cubit.fetchAllRecordsForExport(
         languageCode: languageCode,
+        fromDate: exportFromDate,
+        toDate: exportToDate,
       );
       if (!mounted) return;
 
@@ -550,15 +557,15 @@ class _AttendanceOverviewViewState extends State<AttendanceOverviewView> {
       );
       final Uint8List bytes = await AttendanceOverviewPdfGenerator.generate(
         data: reportData,
-        fromDate: state.fromDate,
-        toDate: state.toDate,
+        fromDate: exportFromDate,
+        toDate: exportToDate,
         statusKey: state.status,
         languageCode: languageCode,
         selectedEmployee: selectedEmployee,
       );
       final String filename = AttendanceOverviewPdfGenerator.buildFileName(
-        fromDate: state.fromDate,
-        toDate: state.toDate,
+        fromDate: exportFromDate,
+        toDate: exportToDate,
         employee: selectedEmployee,
       );
 
@@ -576,6 +583,119 @@ class _AttendanceOverviewViewState extends State<AttendanceOverviewView> {
       if (mounted) {
         setState(() => _isExporting = false);
       }
+    }
+  }
+
+  Future<(String, String)?> _pickExportRange(
+    AttendanceOverviewState state,
+  ) async {
+    final DateTime today = DateUtils.dateOnly(DateTime.now());
+    final String todayStr = _formatDate(today);
+    final String last7From = _formatDate(
+      today.subtract(const Duration(days: 6)),
+    );
+    final String last15From = _formatDate(
+      today.subtract(const Duration(days: 14)),
+    );
+    final String last30From = _formatDate(
+      today.subtract(const Duration(days: 29)),
+    );
+    final String monthFrom = _formatDate(DateTime(today.year, today.month, 1));
+    final bool isCurrentToday =
+        state.fromDate == todayStr && state.toDate == todayStr;
+
+    final List<AppPickerOption<_ExportRangePreset>> options =
+        <AppPickerOption<_ExportRangePreset>>[
+          if (!isCurrentToday)
+            AppPickerOption<_ExportRangePreset>(
+              value: _ExportRangePreset.current,
+              label: 'attendance.overview.exportPreset.current'.tr(),
+              secondaryLabel: state.fromDate == state.toDate
+                  ? state.fromDate
+                  : '${state.fromDate} — ${state.toDate}',
+              icon: Icons.filter_alt_outlined,
+            ),
+          AppPickerOption<_ExportRangePreset>(
+            value: _ExportRangePreset.today,
+            label: 'attendance.overview.exportPreset.today'.tr(),
+            secondaryLabel: todayStr,
+            icon: Icons.today_outlined,
+          ),
+          AppPickerOption<_ExportRangePreset>(
+            value: _ExportRangePreset.last7Days,
+            label: 'attendance.overview.exportPreset.last7Days'.tr(),
+            secondaryLabel: '$last7From — $todayStr',
+            icon: Icons.date_range_outlined,
+          ),
+          AppPickerOption<_ExportRangePreset>(
+            value: _ExportRangePreset.last15Days,
+            label: 'attendance.overview.exportPreset.last15Days'.tr(),
+            secondaryLabel: '$last15From — $todayStr',
+            icon: Icons.date_range_outlined,
+          ),
+          AppPickerOption<_ExportRangePreset>(
+            value: _ExportRangePreset.last30Days,
+            label: 'attendance.overview.exportPreset.last30Days'.tr(),
+            secondaryLabel: '$last30From — $todayStr',
+            icon: Icons.calendar_month_outlined,
+          ),
+          AppPickerOption<_ExportRangePreset>(
+            value: _ExportRangePreset.thisMonth,
+            label: 'attendance.overview.exportPreset.thisMonth'.tr(),
+            secondaryLabel: monthFrom == todayStr
+                ? todayStr
+                : '$monthFrom — $todayStr',
+            icon: Icons.calendar_view_month_outlined,
+          ),
+          AppPickerOption<_ExportRangePreset>(
+            value: _ExportRangePreset.custom,
+            label: 'attendance.overview.exportPreset.custom'.tr(),
+            secondaryLabel: 'attendance.overview.exportPreset.customHint'.tr(),
+            icon: Icons.edit_calendar_outlined,
+          ),
+        ];
+
+    final _ExportRangePreset? preset =
+        await AppPickerSheets.showOptions<_ExportRangePreset>(
+          context: context,
+          title: 'attendance.overview.exportPdf'.tr(),
+          subtitle: 'attendance.overview.exportPreset.subtitle'.tr(),
+          options: options,
+          selectedValue: isCurrentToday
+              ? _ExportRangePreset.today
+              : _ExportRangePreset.current,
+          headerIcon: Icons.picture_as_pdf_outlined,
+        );
+    if (!mounted || preset == null) return null;
+
+    switch (preset) {
+      case _ExportRangePreset.current:
+        return (state.fromDate, state.toDate);
+      case _ExportRangePreset.today:
+        return (todayStr, todayStr);
+      case _ExportRangePreset.last7Days:
+        return (last7From, todayStr);
+      case _ExportRangePreset.last15Days:
+        return (last15From, todayStr);
+      case _ExportRangePreset.last30Days:
+        return (last30From, todayStr);
+      case _ExportRangePreset.thisMonth:
+        return (monthFrom, todayStr);
+      case _ExportRangePreset.custom:
+        final DateTime start = DateTime.tryParse(state.fromDate) ?? today;
+        final DateTime end = DateTime.tryParse(state.toDate) ?? today;
+        final DateTimeRange? custom = await AppPickerSheets.showDateRange(
+          context: context,
+          locale: context.locale,
+          firstDate: DateTime(today.year - 2),
+          lastDate: DateTime(today.year + 1),
+          initialDateRange: DateTimeRange(
+            start: start.isAfter(end) ? end : start,
+            end: end.isBefore(start) ? start : end,
+          ),
+        );
+        if (custom == null) return null;
+        return (_formatDate(custom.start), _formatDate(custom.end));
     }
   }
 
@@ -619,4 +739,14 @@ class _AttendanceOverviewViewState extends State<AttendanceOverviewView> {
     }
     return null;
   }
+}
+
+enum _ExportRangePreset {
+  current,
+  today,
+  last7Days,
+  last15Days,
+  last30Days,
+  thisMonth,
+  custom,
 }

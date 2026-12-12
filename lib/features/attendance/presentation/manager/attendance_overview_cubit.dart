@@ -214,13 +214,21 @@ class AttendanceOverviewCubit extends Cubit<AttendanceOverviewState> {
     );
   }
 
-  /// Fetches all pages matching the currently active filters so exported
-  /// reports include every record rather than only the visible page.
+  /// Fetches all pages matching the requested date range (defaulting to the
+  /// active filters) so exported reports include every record without altering
+  /// the visible screen state.
   Future<Either<Failure, AttendanceOverviewEntity>> fetchAllRecordsForExport({
     required String languageCode,
+    String? fromDate,
+    String? toDate,
   }) async {
+    final String targetFromDate = fromDate ?? state.fromDate;
+    final String targetToDate = toDate ?? state.toDate;
+    final bool matchesCurrentRange =
+        targetFromDate == state.fromDate && targetToDate == state.toDate;
     final AttendanceOverviewEntity? current = state.data;
     final bool canReuseFirstPage =
+        matchesCurrentRange &&
         current != null &&
         (current.isEmployeeSpecific ||
             (current.pagination.currentPage ?? state.page) == 1);
@@ -246,8 +254,8 @@ class AttendanceOverviewCubit extends Cubit<AttendanceOverviewState> {
       while (true) {
         final Either<Failure, AttendanceOverviewEntity> result =
             await _getAttendanceOverview(
-              fromDate: state.fromDate,
-              toDate: state.toDate,
+              fromDate: targetFromDate,
+              toDate: targetToDate,
               status: state.status,
               employeeId: state.employeeId,
               page: pageNumber,

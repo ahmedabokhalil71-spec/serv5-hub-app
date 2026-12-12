@@ -5,10 +5,94 @@ import 'package:pdf/widgets.dart' as pw;
 
 import '../../domain/entities/attendance_overview_entity.dart';
 
+/// Aggregated per-employee attendance totals for multi-day company reports so
+/// each employee appears on a single summary row instead of repeating once per
+/// day.
+class AttendanceEmployeeReportRow {
+  const AttendanceEmployeeReportRow({
+    required this.employee,
+    required this.presentCount,
+    required this.inProgressCount,
+    required this.lateCount,
+    required this.absentCount,
+    required this.leaveCount,
+    required this.permissionCount,
+    required this.totalDelayMinutes,
+    required this.totalWorkMinutes,
+    required this.hasWorkMinutes,
+  });
+
+  final AttendanceOverviewEmployeeEntity employee;
+  final int presentCount;
+  final int inProgressCount;
+  final int lateCount;
+  final int absentCount;
+  final int leaveCount;
+  final int permissionCount;
+  final int totalDelayMinutes;
+  final int totalWorkMinutes;
+  final bool hasWorkMinutes;
+}
+
 /// Generates a branded, multi-page PDF attendance report for
 /// `AttendanceOverviewView` with full Arabic (RTL) and English (LTR) support.
 class AttendanceOverviewPdfGenerator {
   const AttendanceOverviewPdfGenerator._();
+
+  /// Returns `true` when the report spans multiple days for all employees, in
+  /// which case records are aggregated into one summary row per employee.
+  static bool shouldAggregateByEmployee({
+    required String fromDate,
+    required String toDate,
+    required AttendanceOverviewEntity data,
+    AttendanceOverviewEmployeeEntity? selectedEmployee,
+  }) =>
+      fromDate != toDate &&
+      !data.isEmployeeSpecific &&
+      selectedEmployee == null;
+
+  /// Groups daily [records] into one sorted [AttendanceEmployeeReportRow] per
+  /// employee.
+  static List<AttendanceEmployeeReportRow> aggregateByEmployee(
+    List<AttendanceOverviewRecordEntity> records,
+  ) {
+    final Map<String, _EmployeeAccumulator> grouped =
+        <String, _EmployeeAccumulator>{};
+
+    for (final AttendanceOverviewRecordEntity record in records) {
+      final String key = _employeeGroupKey(record.employee);
+      final _EmployeeAccumulator acc = grouped.putIfAbsent(
+        key,
+        () => _EmployeeAccumulator(record.employee),
+      );
+      acc.add(record);
+    }
+
+    final List<AttendanceEmployeeReportRow> rows = grouped.values
+        .map((_EmployeeAccumulator acc) => acc.build())
+        .toList(growable: false);
+
+    rows.sort((AttendanceEmployeeReportRow a, AttendanceEmployeeReportRow b) {
+      final String aName = (a.employee.name ?? a.employee.employeeCode ?? '')
+          .toLowerCase();
+      final String bName = (b.employee.name ?? b.employee.employeeCode ?? '')
+          .toLowerCase();
+      final int nameOrder = aName.compareTo(bName);
+      if (nameOrder != 0) return nameOrder;
+      return (a.employee.employeeCode ?? '').compareTo(
+        b.employee.employeeCode ?? '',
+      );
+    });
+    return rows;
+  }
+
+  static String _employeeGroupKey(AttendanceOverviewEmployeeEntity employee) {
+    if (employee.id != null) return 'id:${employee.id}';
+    final String code = employee.employeeCode?.trim() ?? '';
+    if (code.isNotEmpty) return 'code:$code';
+    final String name = employee.name?.trim() ?? '';
+    return 'name:$name';
+  }
 
   static const PdfColor _brandNavy = PdfColor.fromInt(0xFF16205C);
   static const PdfColor _primary = PdfColor.fromInt(0xFF2558A7);
@@ -79,6 +163,13 @@ class AttendanceOverviewPdfGenerator {
       theme: pw.ThemeData.withFont(base: regular, bold: bold),
     );
 
+    final bool aggregateEmployees = shouldAggregateByEmployee(
+      fromDate: fromDate,
+      toDate: toDate,
+      data: data,
+      selectedEmployee: selectedEmployee,
+    );
+
     document.addPage(
       pw.MultiPage(
         pageTheme: pageTheme,
@@ -102,7 +193,9 @@ class AttendanceOverviewPdfGenerator {
           _buildSummarySection(data: data, languageCode: languageCode),
           pw.SizedBox(height: 16),
           pw.Text(
-            'attendance.overview.records'.tr(),
+            aggregateEmployees
+                ? 'attendance.overview.employeeSummary'.tr()
+                : 'attendance.overview.records'.tr(),
             style: pw.TextStyle(
               fontSize: 12,
               fontWeight: pw.FontWeight.bold,
@@ -112,6 +205,11 @@ class AttendanceOverviewPdfGenerator {
           pw.SizedBox(height: 6),
           if (data.records.isEmpty)
             _buildEmptyRecordsBox()
+          else if (aggregateEmployees)
+            _buildEmployeeSummaryTable(
+              rows: aggregateByEmployee(data.records),
+              isRtl: isRtl,
+            )
           else
             _buildRecordsTable(
               records: data.records,
@@ -347,6 +445,114 @@ class AttendanceOverviewPdfGenerator {
     );
   }
 
+  static pw.Widget _buildEmployeeSummaryTable({
+    required List<AttendanceEmployeeReportRow> rows,
+    required bool isRtl,
+  }) {
+    final bool includeInProgress = rows.any(
+      (AttendanceEmployeeReportRow row) => row.inProgressCount > 0,
+    );
+    final List<String> headers = <String>[
+      'attendance.overview.employee'.tr(),
+      'attendance.overview.status.present'.tr(),
+      if (includeInProgress) 'attendance.overview.status.in_progress'.tr(),
+      'attendance.overview.status.late'.tr(),
+      'attendance.overview.status.absent'.tr(),
+      'attendance.overview.status.leave'.tr(),
+      'attendance.overview.status.permission'.tr(),
+      'attendance.overview.summary.delay'.tr(),
+      'attendance.overview.workHours'.tr(),
+    ];
+
+    final List<pw.TableRow> tableRows = <pw.TableRow>[
+      pw.TableRow(
+        repeat: true,
+        decoration: const pw.BoxDecoration(color: _brandNavy),
+        children: (isRtl ? headers.reversed : headers)
+            .map(
+              (String header) => pw.Padding(
+                padding: const pw.EdgeInsets.symmetric(
+                  horizontal: 7,
+                  vertical: 7,
+                ),
+                child: pw.Text(
+                  header,
+                  style: pw.TextStyle(
+                    fontSize: 9,
+                    fontWeight: pw.FontWeight.bold,
+                    color: PdfColors.white,
+                  ),
+                ),
+              ),
+            )
+            .toList(growable: false),
+      ),
+    ];
+
+    for (int i = 0; i < rows.length; i++) {
+      final AttendanceEmployeeReportRow row = rows[i];
+      final List<String> cells = <String>[
+        _recordEmployeeCell(row.employee),
+        row.presentCount.toString(),
+        if (includeInProgress) row.inProgressCount.toString(),
+        row.lateCount.toString(),
+        row.absentCount.toString(),
+        row.leaveCount.toString(),
+        row.permissionCount.toString(),
+        _formatAggregatedDelay(row.totalDelayMinutes),
+        row.hasWorkMinutes
+            ? '${(row.totalWorkMinutes / 60).toStringAsFixed(2)} h'
+            : '—',
+      ];
+
+      tableRows.add(
+        pw.TableRow(
+          decoration: pw.BoxDecoration(
+            color: i.isOdd ? _surfaceTint : PdfColors.white,
+          ),
+          children: (isRtl ? cells.reversed : cells)
+              .map(
+                (String value) => pw.Padding(
+                  padding: const pw.EdgeInsets.symmetric(
+                    horizontal: 7,
+                    vertical: 6,
+                  ),
+                  child: pw.Text(
+                    value,
+                    style: const pw.TextStyle(
+                      fontSize: 8.5,
+                      color: _textPrimary,
+                    ),
+                  ),
+                ),
+              )
+              .toList(growable: false),
+        ),
+      );
+    }
+
+    return pw.Table(
+      border: pw.TableBorder.all(color: _border, width: 0.6),
+      defaultVerticalAlignment: pw.TableCellVerticalAlignment.middle,
+      children: tableRows,
+    );
+  }
+
+  static String _formatAggregatedDelay(int totalMinutes) {
+    if (totalMinutes <= 0) return '0';
+    if (totalMinutes < 60) {
+      return '$totalMinutes ${'attendance.overview.minutes'.tr()}';
+    }
+    final int hours = totalMinutes ~/ 60;
+    final int minutes = totalMinutes % 60;
+    return 'attendance.duration'.tr(
+      namedArgs: <String, String>{
+        'hours': hours.toString(),
+        'minutes': minutes.toString().padLeft(2, '0'),
+      },
+    );
+  }
+
   static pw.Widget _buildRecordsTable({
     required List<AttendanceOverviewRecordEntity> records,
     required bool employeeSpecific,
@@ -533,4 +739,66 @@ class AttendanceOverviewPdfGenerator {
             : record.hourlyDetails!.totalMinutes! / 60);
     return hours == null ? '—' : '${hours.toStringAsFixed(2)} h';
   }
+}
+
+class _EmployeeAccumulator {
+  _EmployeeAccumulator(this.employee);
+
+  final AttendanceOverviewEmployeeEntity employee;
+  int presentCount = 0;
+  int inProgressCount = 0;
+  int lateCount = 0;
+  int absentCount = 0;
+  int leaveCount = 0;
+  int permissionCount = 0;
+  int totalDelayMinutes = 0;
+  int totalWorkMinutes = 0;
+  bool hasWorkMinutes = false;
+
+  void add(AttendanceOverviewRecordEntity record) {
+    switch (record.status) {
+      case 'present':
+        presentCount++;
+      case 'in_progress':
+        inProgressCount++;
+      case 'late':
+        lateCount++;
+      case 'absent':
+        absentCount++;
+      case 'leave':
+        leaveCount++;
+      case 'permission':
+        permissionCount++;
+    }
+
+    final int? delay = record.delayMinutes ?? record.delayDetails?.totalMinutes;
+    if (delay != null && delay > 0) {
+      totalDelayMinutes += delay;
+    }
+
+    final int? workMinutes =
+        record.workMinutes ??
+        record.hourlyDetails?.totalMinutes ??
+        (record.workHours == null ? null : (record.workHours! * 60).round()) ??
+        (record.hourlyDetails?.totalHours == null
+            ? null
+            : (record.hourlyDetails!.totalHours! * 60).round());
+    if (workMinutes != null) {
+      totalWorkMinutes += workMinutes;
+      hasWorkMinutes = true;
+    }
+  }
+
+  AttendanceEmployeeReportRow build() => AttendanceEmployeeReportRow(
+    employee: employee,
+    presentCount: presentCount,
+    inProgressCount: inProgressCount,
+    lateCount: lateCount,
+    absentCount: absentCount,
+    leaveCount: leaveCount,
+    permissionCount: permissionCount,
+    totalDelayMinutes: totalDelayMinutes,
+    totalWorkMinutes: totalWorkMinutes,
+    hasWorkMinutes: hasWorkMinutes,
+  );
 }
