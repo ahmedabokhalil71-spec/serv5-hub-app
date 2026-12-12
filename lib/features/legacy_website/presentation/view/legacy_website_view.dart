@@ -6,7 +6,9 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
 import 'package:webview_flutter/webview_flutter.dart';
 
-import '../../../../core/navigation/navigation_context_extension.dart';
+import 'package:go_router/go_router.dart';
+
+import '../../../../core/navigation/app_routes.dart';
 import '../../../../core/theming/app_colors_extension.dart';
 import '../../../../core/theming/font_styles.dart';
 import '../../../../core/widgets/feedback/retry_button.dart';
@@ -37,7 +39,7 @@ class LegacyWebsiteView extends StatelessWidget {
           leading: IconButton(
             key: const ValueKey<String>('legacy-website-back'),
             onPressed: () => unawaited(_handleBack(context)),
-            icon: const BackButtonIcon(),
+            icon: const Icon(Icons.arrow_back_ios_new_rounded),
           ),
         ),
         body: BlocBuilder<LegacyWebsiteCubit, LegacyWebsiteState>(
@@ -110,7 +112,11 @@ class LegacyWebsiteView extends StatelessWidget {
     final LegacyWebsiteCubit cubit = context.read<LegacyWebsiteCubit>();
     final bool handled = await cubit.goBackIfPossible();
     if (!handled && context.mounted) {
-      context.pop();
+      if (context.canPop()) {
+        context.pop();
+      } else {
+        context.go(AppRoutes.home);
+      }
     }
   }
 }

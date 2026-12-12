@@ -4,17 +4,11 @@ import 'package:serv5_hub/core/services/persistent_device_id_service.dart';
 import '../../domain/entities/auth_result.dart';
 import '../../domain/entities/current_user.dart';
 import '../../domain/repo/auth_repo.dart';
-import '../datasource/auth_local_data_source.dart';
 import '../datasource/auth_remote_data_source.dart';
 
 class AuthRepoImpl implements AuthRepo {
-  const AuthRepoImpl(
-    this._localDataSource,
-    this._remoteDataSource, {
-    this._deviceIdService,
-  });
+  const AuthRepoImpl(this._remoteDataSource, {this._deviceIdService});
 
-  final AuthLocalDataSource _localDataSource;
   final AuthRemoteDataSource _remoteDataSource;
   final PersistentDeviceIdService? _deviceIdService;
 
@@ -62,21 +56,5 @@ class AuthRepoImpl implements AuthRepo {
     } catch (error) {
       throw ServerFailure(error.toString());
     }
-  }
-
-  @override
-  Future<void> requestPasswordReset(String identifier) {
-    return _localDataSource.requestPasswordReset(identifier);
-  }
-
-  @override
-  Future<void> resetPassword({
-    required String password,
-    required String confirmation,
-  }) {
-    return _localDataSource.resetPassword(
-      password: password,
-      confirmation: confirmation,
-    );
   }
 }

@@ -12,8 +12,6 @@ import 'package:serv5_hub/features/auth/domain/entities/current_user.dart';
 import 'package:serv5_hub/features/auth/domain/repo/auth_repo.dart';
 import 'package:serv5_hub/features/auth/domain/usecases/get_current_user_usecase.dart';
 import 'package:serv5_hub/features/auth/domain/usecases/logout_usecase.dart';
-import 'package:serv5_hub/features/auth/domain/usecases/request_password_reset_usecase.dart';
-import 'package:serv5_hub/features/auth/domain/usecases/reset_password_usecase.dart';
 import 'package:serv5_hub/features/auth/domain/usecases/sign_in_usecase.dart';
 import 'package:serv5_hub/features/auth/presentation/manager/auth_cubit.dart';
 import 'package:serv5_hub/features/auth/presentation/manager/auth_state.dart';
@@ -22,6 +20,8 @@ import 'package:shared_preferences/shared_preferences.dart';
 class _FakeTokenStorage extends TokenStorageService {
   String? accessToken;
   String? refreshToken;
+  Completer<void>? clearTokensStarted;
+  Completer<void>? clearTokensCompleter;
 
   @override
   Future<void> saveTokens({
@@ -36,18 +36,35 @@ class _FakeTokenStorage extends TokenStorageService {
 
   @override
   Future<void> clearTokens() async {
+    if (clearTokensStarted != null && !clearTokensStarted!.isCompleted) {
+      clearTokensStarted!.complete();
+    }
+    await clearTokensCompleter?.future;
     accessToken = null;
     refreshToken = null;
   }
 }
 
 class _FakeAuthRepo implements AuthRepo {
-  _FakeAuthRepo({this.currentUser, this.error});
+  _FakeAuthRepo({
+    this.currentUser,
+    this.error,
+    this.signInResult = const AuthResult(),
+    this.signInError,
+  });
 
   CurrentUser? currentUser;
   Object? error;
+  AuthResult signInResult;
+  Object? signInError;
   Object? logoutError;
+  Completer<void>? signInStarted;
+  Completer<void>? signInCompleter;
+  Completer<void>? getCurrentUserStarted;
+  Completer<void>? getCurrentUserCompleter;
+  Completer<void>? logoutStarted;
   Completer<void>? logoutCompleter;
+  int signInCalls = 0;
   int getCurrentUserCalls = 0;
   int logoutCalls = 0;
 
@@ -56,11 +73,24 @@ class _FakeAuthRepo implements AuthRepo {
     required String identifier,
     required String password,
     required bool rememberMe,
-  }) async => const AuthResult();
+  }) async {
+    signInCalls++;
+    if (signInStarted != null && !signInStarted!.isCompleted) {
+      signInStarted!.complete();
+    }
+    await signInCompleter?.future;
+    final Object? failure = signInError;
+    if (failure != null) throw failure;
+    return signInResult;
+  }
 
   @override
   Future<CurrentUser> getCurrentUser() async {
     getCurrentUserCalls++;
+    if (getCurrentUserStarted != null && !getCurrentUserStarted!.isCompleted) {
+      getCurrentUserStarted!.complete();
+    }
+    await getCurrentUserCompleter?.future;
     final Object? failure = error;
     if (failure != null) throw failure;
     final CurrentUser? user = currentUser;
@@ -71,19 +101,13 @@ class _FakeAuthRepo implements AuthRepo {
   @override
   Future<void> logout() async {
     logoutCalls++;
+    if (logoutStarted != null && !logoutStarted!.isCompleted) {
+      logoutStarted!.complete();
+    }
     await logoutCompleter?.future;
     final Object? failure = logoutError;
     if (failure != null) throw failure;
   }
-
-  @override
-  Future<void> requestPasswordReset(String identifier) async {}
-
-  @override
-  Future<void> resetPassword({
-    required String password,
-    required String confirmation,
-  }) async {}
 }
 
 class _FailingSharedPrefsHelper extends SharedPrefsHelper {
@@ -92,6 +116,17 @@ class _FailingSharedPrefsHelper extends SharedPrefsHelper {
   int removeCalls = 0;
   bool failWrites = false;
   bool failRemoves = false;
+  Completer<void>? saveUserJsonStarted;
+  Completer<void>? saveUserJsonCompleter;
+
+  @override
+  Future<void> saveUserJson(String userJson) async {
+    if (saveUserJsonStarted != null && !saveUserJsonStarted!.isCompleted) {
+      saveUserJsonStarted!.complete();
+    }
+    await saveUserJsonCompleter?.future;
+    await super.saveUserJson(userJson);
+  }
 
   @override
   Future<void> setBool(String key, bool value) async {
@@ -162,8 +197,6 @@ void main() {
     getCurrentUserUseCase: GetCurrentUserUseCase(repo),
     logoutUseCase: LogoutUseCase(repo),
     sessionManager: sessionManager,
-    requestPasswordResetUseCase: RequestPasswordResetUseCase(repo),
-    resetPasswordUseCase: ResetPasswordUseCase(repo),
   );
 
   test('displays cached profile immediately without an API call', () async {
@@ -450,4 +483,600 @@ void main() {
       expect(prefsHelper.getUserJson(), contains('new@serv5.com'));
     },
   );
+
+  group('signIn state transitions', () {
+    test(
+      'emits AuthSubmitting then AuthInitial on successful signIn',
+      () async {
+        final _FakeAuthRepo repo = _FakeAuthRepo(
+          signInResult: const AuthResult(
+            isAuthenticated: true,
+            accessToken: 'access-token',
+          ),
+        );
+        final AuthCubit cubit = buildCubit(repo);
+        addTearDown(cubit.close);
+        final List<AuthState> states = <AuthState>[];
+        final StreamSubscription<AuthState> sub = cubit.stream.listen(
+          states.add,
+        );
+        addTearDown(sub.cancel);
+
+        final bool signedIn = await cubit.signIn(
+          identifier: 'ali@serv5.com',
+          password: 'secret',
+          rememberMe: true,
+        );
+        await sub.cancel();
+
+        expect(signedIn, isTrue);
+        expect(repo.signInCalls, 1);
+        expect(states, hasLength(2));
+        expect(states[0], isA<AuthSubmitting>());
+        expect(states[1], isA<AuthInitial>());
+      },
+    );
+
+    test('emits AuthSubmitting then AuthSignInFailure on unauthenticated result and Failure', () async {
+      final _FakeAuthRepo unauthRepo = _FakeAuthRepo(
+        signInResult: const AuthResult(isAuthenticated: false),
+      );
+      final AuthCubit unauthCubit = buildCubit(unauthRepo);
+      addTearDown(unauthCubit.close);
+      final List<AuthState> unauthStates = <AuthState>[];
+      final StreamSubscription<AuthState> unauthSub = unauthCubit.stream.listen(
+        unauthStates.add,
+      );
+      addTearDown(unauthSub.cancel);
+
+      final bool unauthResult = await unauthCubit.signIn(
+        identifier: 'ali@serv5.com',
+        password: 'wrong',
+        rememberMe: false,
+      );
+      await unauthSub.cancel();
+
+      expect(unauthResult, isFalse);
+      expect(unauthStates, hasLength(2));
+      expect(unauthStates[0], isA<AuthSubmitting>());
+      expect(
+        unauthStates[1],
+        isA<AuthSignInFailure>().having(
+          (AuthSignInFailure s) => s.message,
+          'message',
+          'login.invalidCredentials',
+        ),
+      );
+
+      final _FakeAuthRepo failingRepo = _FakeAuthRepo(
+        signInError: const ServerFailure('Invalid credentials'),
+      );
+      final AuthCubit failingCubit = buildCubit(failingRepo);
+      addTearDown(failingCubit.close);
+      final List<AuthState> failingStates = <AuthState>[];
+      final StreamSubscription<AuthState> failingSub = failingCubit.stream
+          .listen(failingStates.add);
+      addTearDown(failingSub.cancel);
+
+      final bool failedResult = await failingCubit.signIn(
+        identifier: 'ali@serv5.com',
+        password: 'wrong',
+        rememberMe: false,
+      );
+      await failingSub.cancel();
+
+      expect(failedResult, isFalse);
+      expect(failingStates, hasLength(2));
+      expect(failingStates[0], isA<AuthSubmitting>());
+      expect(
+        failingStates[1],
+        isA<AuthSignInFailure>().having(
+          (AuthSignInFailure s) => s.message,
+          'message',
+          'Invalid credentials',
+        ),
+      );
+    });
+  });
+
+  group('emit-after-close safety (P1-B1)', () {
+    test('closing AuthCubit while loadCurrentUser is waiting does not emit after close', () async {
+      final Completer<void> started = Completer<void>();
+      final Completer<void> gate = Completer<void>();
+      final _FakeAuthRepo repo = _FakeAuthRepo(currentUser: _user())
+        ..getCurrentUserStarted = started
+        ..getCurrentUserCompleter = gate;
+      final AuthCubit cubit = buildCubit(repo);
+      final List<AuthState> states = <AuthState>[];
+      final StreamSubscription<AuthState> sub = cubit.stream.listen(states.add);
+      addTearDown(sub.cancel);
+
+      final Future<CurrentUser?> loadFuture = cubit.loadCurrentUser(
+        useCachedUser: false,
+      );
+      await started.future;
+      await cubit.close();
+      gate.complete();
+
+      final CurrentUser? user = await loadFuture;
+
+      expect(user?.name, 'Ali Mohamed');
+      expect(cubit.isClosed, isTrue);
+      expect(states, hasLength(1));
+      expect(states.single, isA<AuthUserLoading>());
+      expect(cubit.state, isA<AuthUserLoading>());
+
+      // Failure path while loadCurrentUser is waiting:
+      final Completer<void> failStarted = Completer<void>();
+      final Completer<void> failGate = Completer<void>();
+      final _FakeAuthRepo failingRepo =
+          _FakeAuthRepo(error: const ServerFailure('Timeout'))
+            ..getCurrentUserStarted = failStarted
+            ..getCurrentUserCompleter = failGate;
+      final AuthCubit failingCubit = buildCubit(failingRepo);
+
+      final Future<CurrentUser?> failLoadFuture = failingCubit.loadCurrentUser(
+        useCachedUser: false,
+      );
+      await failStarted.future;
+      await failingCubit.close();
+      failGate.complete();
+
+      final CurrentUser? failedUser = await failLoadFuture;
+
+      expect(failedUser, isNull);
+      expect(failingCubit.isClosed, isTrue);
+      expect(failingCubit.state, isA<AuthUserLoading>());
+    });
+
+    test(
+      'closing AuthCubit while signIn is waiting does not emit after close',
+      () async {
+        final Completer<void> started = Completer<void>();
+        final Completer<void> gate = Completer<void>();
+        final _FakeAuthRepo repo =
+            _FakeAuthRepo(
+                signInResult: const AuthResult(
+                  isAuthenticated: true,
+                  accessToken: 'token',
+                ),
+              )
+              ..signInStarted = started
+              ..signInCompleter = gate;
+        final AuthCubit cubit = buildCubit(repo);
+        final List<AuthState> states = <AuthState>[];
+        final StreamSubscription<AuthState> sub = cubit.stream.listen(
+          states.add,
+        );
+        addTearDown(sub.cancel);
+
+        final Future<bool> signInFuture = cubit.signIn(
+          identifier: 'ali@serv5.com',
+          password: 'secret',
+          rememberMe: true,
+        );
+        await started.future;
+        await cubit.close();
+        gate.complete();
+
+        final bool result = await signInFuture;
+
+        expect(result, isTrue);
+        expect(cubit.isClosed, isTrue);
+        expect(states, hasLength(1));
+        expect(states.single, isA<AuthSubmitting>());
+        expect(cubit.state, isA<AuthSubmitting>());
+
+        // Failure path while signIn is waiting:
+        final Completer<void> failStarted = Completer<void>();
+        final Completer<void> failGate = Completer<void>();
+        final _FakeAuthRepo failingRepo =
+            _FakeAuthRepo(signInError: const ServerFailure('Unauthorized'))
+              ..signInStarted = failStarted
+              ..signInCompleter = failGate;
+        final AuthCubit failingCubit = buildCubit(failingRepo);
+
+        final Future<bool> failFuture = failingCubit.signIn(
+          identifier: 'ali@serv5.com',
+          password: 'wrong',
+          rememberMe: false,
+        );
+        await failStarted.future;
+        await failingCubit.close();
+        failGate.complete();
+
+        expect(await failFuture, isFalse);
+        expect(failingCubit.isClosed, isTrue);
+        expect(failingCubit.state, isA<AuthSubmitting>());
+      },
+    );
+
+    test('closing AuthCubit while updateCachedUser is waiting does not emit after close', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      final Completer<void> saveStarted = Completer<void>();
+      final Completer<void> saveGate = Completer<void>();
+      final _FailingSharedPrefsHelper controlledPrefs =
+          _FailingSharedPrefsHelper(sharedPreferences: preferences)
+            ..saveUserJsonStarted = saveStarted
+            ..saveUserJsonCompleter = saveGate;
+      sessionManager = AuthSessionManager(
+        tokenStorage: tokenStorage,
+        prefsHelper: controlledPrefs,
+      );
+      final AuthCubit cubit = buildCubit(_FakeAuthRepo());
+      final List<AuthState> states = <AuthState>[];
+      final StreamSubscription<AuthState> sub = cubit.stream.listen(states.add);
+      addTearDown(sub.cancel);
+
+      final Future<void> updateFuture = cubit.updateCachedUser(
+        _user(name: 'Updated Name'),
+      );
+      await saveStarted.future;
+      await cubit.close();
+      saveGate.complete();
+
+      await updateFuture;
+
+      expect(cubit.isClosed, isTrue);
+      expect(states, isEmpty);
+      expect(cubit.state, isA<AuthInitial>());
+      expect(sessionManager.cachedUserJson?['user']?['name'], 'Updated Name');
+    });
+
+    test('closing AuthCubit while logout is waiting completes cleanup without emitting after close', () async {
+      await sessionManager.persistAuthenticatedSession(
+        accessToken: 'access-token',
+        refreshToken: 'refresh-token',
+        userJson: _flatUserJson(),
+      );
+      final Completer<void> remoteStarted = Completer<void>();
+      final Completer<void> remoteGate = Completer<void>();
+      final _FakeAuthRepo repo = _FakeAuthRepo()
+        ..logoutStarted = remoteStarted
+        ..logoutCompleter = remoteGate;
+      final AuthCubit cubit = buildCubit(repo);
+      final List<AuthState> states = <AuthState>[];
+      final StreamSubscription<AuthState> sub = cubit.stream.listen(states.add);
+      addTearDown(sub.cancel);
+
+      final Future<bool> logoutFuture = cubit.logout();
+      await remoteStarted.future;
+      await cubit.close();
+      remoteGate.complete();
+
+      final bool loggedOut = await logoutFuture;
+
+      expect(loggedOut, isTrue);
+      expect(cubit.isClosed, isTrue);
+      expect(sessionManager.isAuthenticated, isFalse);
+      expect(tokenStorage.accessToken, isNull);
+      expect(states, hasLength(1));
+      expect(states.single, isA<AuthLoggingOut>());
+      expect(cubit.state, isA<AuthLoggingOut>());
+
+      // Closing during the second step (_clearSession) also does not throw:
+      await sessionManager.persistAuthenticatedSession(
+        accessToken: 'access-token-2',
+        refreshToken: 'refresh-token-2',
+        userJson: _flatUserJson(),
+      );
+      final Completer<void> clearStarted = Completer<void>();
+      final Completer<void> clearGate = Completer<void>();
+      tokenStorage
+        ..clearTokensStarted = clearStarted
+        ..clearTokensCompleter = clearGate;
+      final AuthCubit secondCubit = buildCubit(_FakeAuthRepo());
+
+      final Future<bool> secondLogoutFuture = secondCubit.logout();
+      await clearStarted.future;
+      await secondCubit.close();
+      clearGate.complete();
+
+      expect(await secondLogoutFuture, isTrue);
+      expect(secondCubit.isClosed, isTrue);
+      expect(sessionManager.isAuthenticated, isFalse);
+      expect(tokenStorage.accessToken, isNull);
+      expect(secondCubit.state, isA<AuthLoggingOut>());
+    });
+  });
+
+  group('signIn state transitions', () {
+    test(
+      'emits AuthSubmitting then AuthInitial on successful signIn',
+      () async {
+        final _FakeAuthRepo repo = _FakeAuthRepo(
+          signInResult: const AuthResult(
+            isAuthenticated: true,
+            accessToken: 'access-token',
+          ),
+        );
+        final AuthCubit cubit = buildCubit(repo);
+        addTearDown(cubit.close);
+        final List<AuthState> states = <AuthState>[];
+        final StreamSubscription<AuthState> sub = cubit.stream.listen(
+          states.add,
+        );
+        addTearDown(sub.cancel);
+
+        final bool signedIn = await cubit.signIn(
+          identifier: 'ali@serv5.com',
+          password: 'secret',
+          rememberMe: true,
+        );
+        await sub.cancel();
+
+        expect(signedIn, isTrue);
+        expect(repo.signInCalls, 1);
+        expect(states, hasLength(2));
+        expect(states[0], isA<AuthSubmitting>());
+        expect(states[1], isA<AuthInitial>());
+      },
+    );
+
+    test('emits AuthSubmitting then AuthSignInFailure on unauthenticated result and Failure', () async {
+      final _FakeAuthRepo unauthRepo = _FakeAuthRepo(
+        signInResult: const AuthResult(isAuthenticated: false),
+      );
+      final AuthCubit unauthCubit = buildCubit(unauthRepo);
+      addTearDown(unauthCubit.close);
+      final List<AuthState> unauthStates = <AuthState>[];
+      final StreamSubscription<AuthState> unauthSub = unauthCubit.stream.listen(
+        unauthStates.add,
+      );
+      addTearDown(unauthSub.cancel);
+
+      final bool unauthResult = await unauthCubit.signIn(
+        identifier: 'ali@serv5.com',
+        password: 'wrong',
+        rememberMe: false,
+      );
+      await unauthSub.cancel();
+
+      expect(unauthResult, isFalse);
+      expect(unauthStates, hasLength(2));
+      expect(unauthStates[0], isA<AuthSubmitting>());
+      expect(
+        unauthStates[1],
+        isA<AuthSignInFailure>().having(
+          (AuthSignInFailure s) => s.message,
+          'message',
+          'login.invalidCredentials',
+        ),
+      );
+
+      final _FakeAuthRepo failingRepo = _FakeAuthRepo(
+        signInError: const ServerFailure('Invalid credentials'),
+      );
+      final AuthCubit failingCubit = buildCubit(failingRepo);
+      addTearDown(failingCubit.close);
+      final List<AuthState> failingStates = <AuthState>[];
+      final StreamSubscription<AuthState> failingSub = failingCubit.stream
+          .listen(failingStates.add);
+      addTearDown(failingSub.cancel);
+
+      final bool failedResult = await failingCubit.signIn(
+        identifier: 'ali@serv5.com',
+        password: 'wrong',
+        rememberMe: false,
+      );
+      await failingSub.cancel();
+
+      expect(failedResult, isFalse);
+      expect(failingStates, hasLength(2));
+      expect(failingStates[0], isA<AuthSubmitting>());
+      expect(
+        failingStates[1],
+        isA<AuthSignInFailure>().having(
+          (AuthSignInFailure s) => s.message,
+          'message',
+          'Invalid credentials',
+        ),
+      );
+    });
+  });
+
+  group('emit-after-close safety (P1-B1)', () {
+    test('closing AuthCubit while loadCurrentUser is waiting does not emit after close', () async {
+      final Completer<void> started = Completer<void>();
+      final Completer<void> gate = Completer<void>();
+      final _FakeAuthRepo repo = _FakeAuthRepo(currentUser: _user())
+        ..getCurrentUserStarted = started
+        ..getCurrentUserCompleter = gate;
+      final AuthCubit cubit = buildCubit(repo);
+      final List<AuthState> states = <AuthState>[];
+      final StreamSubscription<AuthState> sub = cubit.stream.listen(states.add);
+      addTearDown(sub.cancel);
+
+      final Future<CurrentUser?> loadFuture = cubit.loadCurrentUser(
+        useCachedUser: false,
+      );
+      await started.future;
+      await cubit.close();
+      gate.complete();
+
+      final CurrentUser? user = await loadFuture;
+
+      expect(user?.name, 'Ali Mohamed');
+      expect(cubit.isClosed, isTrue);
+      expect(states, hasLength(1));
+      expect(states.single, isA<AuthUserLoading>());
+      expect(cubit.state, isA<AuthUserLoading>());
+
+      // Failure path while loadCurrentUser is waiting:
+      final Completer<void> failStarted = Completer<void>();
+      final Completer<void> failGate = Completer<void>();
+      final _FakeAuthRepo failingRepo =
+          _FakeAuthRepo(error: const ServerFailure('Timeout'))
+            ..getCurrentUserStarted = failStarted
+            ..getCurrentUserCompleter = failGate;
+      final AuthCubit failingCubit = buildCubit(failingRepo);
+
+      final Future<CurrentUser?> failLoadFuture = failingCubit.loadCurrentUser(
+        useCachedUser: false,
+      );
+      await failStarted.future;
+      await failingCubit.close();
+      failGate.complete();
+
+      final CurrentUser? failedUser = await failLoadFuture;
+
+      expect(failedUser, isNull);
+      expect(failingCubit.isClosed, isTrue);
+      expect(failingCubit.state, isA<AuthUserLoading>());
+    });
+
+    test(
+      'closing AuthCubit while signIn is waiting does not emit after close',
+      () async {
+        final Completer<void> started = Completer<void>();
+        final Completer<void> gate = Completer<void>();
+        final _FakeAuthRepo repo =
+            _FakeAuthRepo(
+                signInResult: const AuthResult(
+                  isAuthenticated: true,
+                  accessToken: 'token',
+                ),
+              )
+              ..signInStarted = started
+              ..signInCompleter = gate;
+        final AuthCubit cubit = buildCubit(repo);
+        final List<AuthState> states = <AuthState>[];
+        final StreamSubscription<AuthState> sub = cubit.stream.listen(
+          states.add,
+        );
+        addTearDown(sub.cancel);
+
+        final Future<bool> signInFuture = cubit.signIn(
+          identifier: 'ali@serv5.com',
+          password: 'secret',
+          rememberMe: true,
+        );
+        await started.future;
+        await cubit.close();
+        gate.complete();
+
+        final bool result = await signInFuture;
+
+        expect(result, isTrue);
+        expect(cubit.isClosed, isTrue);
+        expect(states, hasLength(1));
+        expect(states.single, isA<AuthSubmitting>());
+        expect(cubit.state, isA<AuthSubmitting>());
+
+        // Failure path while signIn is waiting:
+        final Completer<void> failStarted = Completer<void>();
+        final Completer<void> failGate = Completer<void>();
+        final _FakeAuthRepo failingRepo =
+            _FakeAuthRepo(signInError: const ServerFailure('Unauthorized'))
+              ..signInStarted = failStarted
+              ..signInCompleter = failGate;
+        final AuthCubit failingCubit = buildCubit(failingRepo);
+
+        final Future<bool> failFuture = failingCubit.signIn(
+          identifier: 'ali@serv5.com',
+          password: 'wrong',
+          rememberMe: false,
+        );
+        await failStarted.future;
+        await failingCubit.close();
+        failGate.complete();
+
+        expect(await failFuture, isFalse);
+        expect(failingCubit.isClosed, isTrue);
+        expect(failingCubit.state, isA<AuthSubmitting>());
+      },
+    );
+
+    test('closing AuthCubit while updateCachedUser is waiting does not emit after close', () async {
+      SharedPreferences.setMockInitialValues(<String, Object>{});
+      final SharedPreferences preferences =
+          await SharedPreferences.getInstance();
+      final Completer<void> saveStarted = Completer<void>();
+      final Completer<void> saveGate = Completer<void>();
+      final _FailingSharedPrefsHelper controlledPrefs =
+          _FailingSharedPrefsHelper(sharedPreferences: preferences)
+            ..saveUserJsonStarted = saveStarted
+            ..saveUserJsonCompleter = saveGate;
+      sessionManager = AuthSessionManager(
+        tokenStorage: tokenStorage,
+        prefsHelper: controlledPrefs,
+      );
+      final AuthCubit cubit = buildCubit(_FakeAuthRepo());
+      final List<AuthState> states = <AuthState>[];
+      final StreamSubscription<AuthState> sub = cubit.stream.listen(states.add);
+      addTearDown(sub.cancel);
+
+      final Future<void> updateFuture = cubit.updateCachedUser(
+        _user(name: 'Updated Name'),
+      );
+      await saveStarted.future;
+      await cubit.close();
+      saveGate.complete();
+
+      await updateFuture;
+
+      expect(cubit.isClosed, isTrue);
+      expect(states, isEmpty);
+      expect(cubit.state, isA<AuthInitial>());
+      expect(sessionManager.cachedUserJson?['user']?['name'], 'Updated Name');
+    });
+
+    test('closing AuthCubit while logout is waiting completes cleanup without emitting after close', () async {
+      await sessionManager.persistAuthenticatedSession(
+        accessToken: 'access-token',
+        refreshToken: 'refresh-token',
+        userJson: _flatUserJson(),
+      );
+      final Completer<void> remoteStarted = Completer<void>();
+      final Completer<void> remoteGate = Completer<void>();
+      final _FakeAuthRepo repo = _FakeAuthRepo()
+        ..logoutStarted = remoteStarted
+        ..logoutCompleter = remoteGate;
+      final AuthCubit cubit = buildCubit(repo);
+      final List<AuthState> states = <AuthState>[];
+      final StreamSubscription<AuthState> sub = cubit.stream.listen(states.add);
+      addTearDown(sub.cancel);
+
+      final Future<bool> logoutFuture = cubit.logout();
+      await remoteStarted.future;
+      await cubit.close();
+      remoteGate.complete();
+
+      final bool loggedOut = await logoutFuture;
+
+      expect(loggedOut, isTrue);
+      expect(cubit.isClosed, isTrue);
+      expect(sessionManager.isAuthenticated, isFalse);
+      expect(tokenStorage.accessToken, isNull);
+      expect(states, hasLength(1));
+      expect(states.single, isA<AuthLoggingOut>());
+      expect(cubit.state, isA<AuthLoggingOut>());
+
+      // Closing during the second step (_clearSession) also does not throw:
+      await sessionManager.persistAuthenticatedSession(
+        accessToken: 'access-token-2',
+        refreshToken: 'refresh-token-2',
+        userJson: _flatUserJson(),
+      );
+      final Completer<void> clearStarted = Completer<void>();
+      final Completer<void> clearGate = Completer<void>();
+      tokenStorage
+        ..clearTokensStarted = clearStarted
+        ..clearTokensCompleter = clearGate;
+      final AuthCubit secondCubit = buildCubit(_FakeAuthRepo());
+
+      final Future<bool> secondLogoutFuture = secondCubit.logout();
+      await clearStarted.future;
+      await secondCubit.close();
+      clearGate.complete();
+
+      expect(await secondLogoutFuture, isTrue);
+      expect(secondCubit.isClosed, isTrue);
+      expect(sessionManager.isAuthenticated, isFalse);
+      expect(tokenStorage.accessToken, isNull);
+      expect(secondCubit.state, isA<AuthLoggingOut>());
+    });
+  });
 }

@@ -1,8 +1,10 @@
 import 'dart:async';
 
+import 'package:dartz/dartz.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/failure/failures.dart';
+import '../../../../core/network/auth_session_manager.dart';
 import '../../domain/entities/attendance_overview_entity.dart';
 import '../../domain/usecases/get_attendance_overview_usecase.dart';
 import 'attendance_overview_state.dart';
@@ -10,14 +12,24 @@ import 'attendance_overview_state.dart';
 class AttendanceOverviewCubit extends Cubit<AttendanceOverviewState> {
   AttendanceOverviewCubit(
     this._getAttendanceOverview, {
+    this._sessionManager,
     DateTime Function()? now,
   }) : super(_initialState(now ?? DateTime.now));
 
   static const int _perPage = 15;
 
   final GetAttendanceOverviewUseCase _getAttendanceOverview;
+  final AuthSessionManager? _sessionManager;
   int _overviewRequestId = 0;
   int _employeeOptionsRequestId = 0;
+  bool _isEmployeeOptionsLoopRunning = false;
+
+  bool get hasAdminAccess {
+    final AuthSessionManager? session = _sessionManager;
+    if (session == null) return true;
+    return session.isAuthenticated &&
+        AuthSessionManager.isAdminRole(session.userRole);
+  }
 
   Future<void> load({
     required String languageCode,
@@ -47,7 +59,7 @@ class AttendanceOverviewCubit extends Cubit<AttendanceOverviewState> {
     );
     final bool loadEmployeeOptions =
         optionsFilterKey != state.employeeOptionsFilterKey ||
-        (!state.areEmployeesComplete && !state.isLoadingEmployees);
+        (!state.areEmployeesComplete && !_isEmployeeOptionsLoopRunning);
     final int optionsRequestId = loadEmployeeOptions
         ? ++_employeeOptionsRequestId
         : _employeeOptionsRequestId;
@@ -202,6 +214,96 @@ class AttendanceOverviewCubit extends Cubit<AttendanceOverviewState> {
     );
   }
 
+  /// Fetches all pages matching the currently active filters so exported
+  /// reports include every record rather than only the visible page.
+  Future<Either<Failure, AttendanceOverviewEntity>> fetchAllRecordsForExport({
+    required String languageCode,
+  }) async {
+    final AttendanceOverviewEntity? current = state.data;
+    final bool canReuseFirstPage =
+        current != null &&
+        (current.isEmployeeSpecific ||
+            (current.pagination.currentPage ?? state.page) == 1);
+
+    final List<AttendanceOverviewRecordEntity> allRecords =
+        <AttendanceOverviewRecordEntity>[];
+    AttendanceOverviewEntity? firstPageData;
+    int pageNumber = 1;
+
+    if (canReuseFirstPage) {
+      firstPageData = current;
+      allRecords.addAll(current.records);
+      if (current.isEmployeeSpecific ||
+          current.records.isEmpty ||
+          !_hasNextPage(current, pageNumber: 1, perPage: _perPage)) {
+        return Right<Failure, AttendanceOverviewEntity>(current);
+      }
+      pageNumber = 2;
+    }
+
+    _isEmployeeOptionsLoopRunning = true;
+    try {
+      while (true) {
+        final Either<Failure, AttendanceOverviewEntity> result =
+            await _getAttendanceOverview(
+              fromDate: state.fromDate,
+              toDate: state.toDate,
+              status: state.status,
+              employeeId: state.employeeId,
+              page: pageNumber,
+              perPage: _perPage,
+              languageCode: languageCode,
+            );
+        if (result.isLeft()) {
+          return Left<Failure, AttendanceOverviewEntity>(
+            result.swap().getOrElse(
+              () => const ServerFailure('Unable to export attendance report.'),
+            ),
+          );
+        }
+        final AttendanceOverviewEntity pageData = result.getOrElse(
+          () => throw StateError('Expected attendance overview data.'),
+        );
+        firstPageData ??= pageData;
+        allRecords.addAll(pageData.records);
+
+        if (pageData.isEmployeeSpecific ||
+            pageData.records.isEmpty ||
+            !_hasNextPage(
+              pageData,
+              pageNumber: pageNumber,
+              perPage: _perPage,
+            )) {
+          break;
+        }
+        pageNumber++;
+      }
+
+      final AttendanceOverviewEntity base = firstPageData;
+      return Right<Failure, AttendanceOverviewEntity>(
+        AttendanceOverviewEntity(
+          records: List<AttendanceOverviewRecordEntity>.unmodifiable(
+            allRecords,
+          ),
+          summary: base.summary,
+          pagination: AttendanceOverviewPaginationEntity(
+            currentPage: 1,
+            lastPage: 1,
+            perPage: allRecords.length,
+            total: allRecords.length,
+          ),
+          filters: base.filters,
+        ),
+      );
+    } on Failure catch (failure) {
+      return Left<Failure, AttendanceOverviewEntity>(failure);
+    } on Exception catch (exception) {
+      return Left<Failure, AttendanceOverviewEntity>(
+        ServerFailure(exception.toString()),
+      );
+    }
+  }
+
   Future<void> _loadEmployeeOptions({
     required String fromDate,
     required String toDate,
@@ -215,6 +317,7 @@ class AttendanceOverviewCubit extends Cubit<AttendanceOverviewState> {
     int pageNumber = 1;
     AttendanceOverviewEntity? pageData = firstPage;
 
+    _isEmployeeOptionsLoopRunning = true;
     try {
       while (true) {
         if (isClosed || requestId != _employeeOptionsRequestId) return;
@@ -294,6 +397,10 @@ class AttendanceOverviewCubit extends Cubit<AttendanceOverviewState> {
         requestId,
         ServerFailure(exception.toString()).errorMessage,
       );
+    } finally {
+      if (requestId == _employeeOptionsRequestId) {
+        _isEmployeeOptionsLoopRunning = false;
+      }
     }
   }
 
@@ -355,11 +462,9 @@ class AttendanceOverviewCubit extends Cubit<AttendanceOverviewState> {
       '$fromDate|$toDate|$status';
 
   static AttendanceOverviewState _initialState(DateTime Function() now) {
-    final DateTime today = now();
-    return AttendanceOverviewState(
-      fromDate: _formatDate(DateTime(today.year, today.month, 1)),
-      toDate: _formatDate(today),
-    );
+    // The overview opens on today's attendance by default.
+    final String today = _formatDate(now());
+    return AttendanceOverviewState(fromDate: today, toDate: today);
   }
 
   static String _formatDate(DateTime date) =>

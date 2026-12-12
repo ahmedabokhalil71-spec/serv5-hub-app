@@ -1,8 +1,37 @@
+import java.io.FileInputStream
+import java.util.Properties
+
 plugins {
     id("com.android.application")
     // The Flutter Gradle Plugin must be applied after the Android and Kotlin Gradle plugins.
     id("dev.flutter.flutter-gradle-plugin")
 }
+
+val keystoreProperties = Properties()
+val keystorePropertiesFile = rootProject.file("key.properties")
+if (keystorePropertiesFile.isFile) {
+    FileInputStream(keystorePropertiesFile).use { keystoreProperties.load(it) }
+}
+
+fun resolveSigningValue(propertyKey: String, envKey: String): String? {
+    val fromFile = keystoreProperties.getProperty(propertyKey)?.trim()
+    if (!fromFile.isNullOrEmpty()) return fromFile
+    val fromEnv = System.getenv(envKey)?.trim()
+    if (!fromEnv.isNullOrEmpty()) return fromEnv
+    return null
+}
+
+val releaseStoreFilePath = resolveSigningValue("storeFile", "SERV5_KEYSTORE_PATH")
+val releaseStorePassword = resolveSigningValue("storePassword", "SERV5_KEYSTORE_PASSWORD")
+val releaseKeyAlias = resolveSigningValue("keyAlias", "SERV5_KEY_ALIAS")
+val releaseKeyPassword = resolveSigningValue("keyPassword", "SERV5_KEY_PASSWORD")
+val resolvedReleaseStoreFile = releaseStoreFilePath?.let { rootProject.file(it) }
+val hasReleaseSigning =
+    resolvedReleaseStoreFile != null &&
+        resolvedReleaseStoreFile.isFile &&
+        !releaseStorePassword.isNullOrEmpty() &&
+        !releaseKeyAlias.isNullOrEmpty() &&
+        !releaseKeyPassword.isNullOrEmpty()
 
 android {
     namespace = "com.example.serv5_hub"
@@ -16,26 +45,48 @@ android {
     }
 
     defaultConfig {
-        // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
+        // TODO(company-admin): Replace placeholder Application ID once official production ID is confirmed.
         applicationId = "com.example.serv5_hub"
-        // You can update the following values to match your application needs.
-        // For more information, see: https://flutter.dev/to/review-gradle-config.
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
-        // Uses the version code from pubspec.yaml. When using split APKs, 1000 * ABI_VERSION
-        // is added automatically by Flutter. (https://developer.android.com/studio/build/configure-apk-splits#configure-APK-versions)
-        // You can force using the value of versionCode by specifying the `-P force-version-code-ignoring-abi=true`
-        // flag during build.
         versionCode = flutter.versionCode
         versionName = flutter.versionName
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = resolvedReleaseStoreFile
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
         }
+    }
+}
+
+gradle.taskGraph.whenReady {
+    val requiresReleaseSigning = allTasks.any { task ->
+        task.project == project &&
+            task.name.contains("Release") &&
+            (task.name.startsWith("assemble") ||
+                task.name.startsWith("bundle") ||
+                task.name.startsWith("package"))
+    }
+    if (requiresReleaseSigning && !hasReleaseSigning) {
+        throw GradleException(
+            "Android release signing is not configured. Refusing to fall back to the debug keystore. " +
+                "Provide android/key.properties (see android/key.properties.example) or set " +
+                "SERV5_KEYSTORE_PATH, SERV5_KEYSTORE_PASSWORD, SERV5_KEY_ALIAS, and SERV5_KEY_PASSWORD."
+        )
     }
 }
 

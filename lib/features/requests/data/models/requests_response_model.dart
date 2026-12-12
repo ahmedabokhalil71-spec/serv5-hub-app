@@ -12,10 +12,15 @@ class RequestsPageModel {
   factory RequestsPageModel.fromJson(Map<String, dynamic> json) {
     final Map<String, dynamic> meta = _map(json['meta']);
     final dynamic rawData = json['data'];
+    final Map<String, dynamic> dataMap = _map(rawData);
     final List<dynamic> rows = rawData is List
         ? rawData
-        : _list(_map(rawData)['data']);
+        : _list(dataMap['data']);
     final Map<String, dynamic> rawOptions = _map(meta['filter_options']);
+    final Map<String, dynamic> metaPagination = _map(meta['pagination']);
+    final Map<String, dynamic> effectivePagination = metaPagination.isNotEmpty
+        ? metaPagination
+        : dataMap;
 
     return RequestsPageModel(
       requests: rows
@@ -60,7 +65,7 @@ class RequestsPageModel {
             )
             .toList(growable: false),
       ),
-      pagination: RequestsPaginationModel.fromJson(_map(meta['pagination'])),
+      pagination: RequestsPaginationModel.fromJson(effectivePagination),
     );
   }
 

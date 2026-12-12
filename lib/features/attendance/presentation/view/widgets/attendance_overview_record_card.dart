@@ -42,7 +42,11 @@ class AttendanceOverviewRecordCard extends StatelessWidget {
                   ),
                 ),
               ),
-              _StatusBadge(status: record.status, color: accent),
+              _StatusBadge(
+                status: record.status,
+                statusLabel: record.statusLabel,
+                color: accent,
+              ),
             ],
           ),
           if (!employeeSpecific &&
@@ -98,9 +102,7 @@ class AttendanceOverviewRecordCard extends StatelessWidget {
                 child: _RecordValue(
                   icon: Icons.hourglass_bottom_rounded,
                   label: 'attendance.overview.delay'.tr(),
-                  value: record.delayMinutes == null
-                      ? '—'
-                      : '${record.delayMinutes} ${'attendance.overview.minutes'.tr()}',
+                  value: _delayLabel(context, record),
                 ),
               ),
               SizedBox(width: 8.w),
@@ -118,6 +120,20 @@ class AttendanceOverviewRecordCard extends StatelessWidget {
     );
   }
 
+  static String _delayLabel(
+    BuildContext context,
+    AttendanceOverviewRecordEntity record,
+  ) {
+    final String? localized = record.delayDetails?.localized(
+      context.locale.languageCode,
+    );
+    if (localized != null && localized.isNotEmpty) return localized;
+    final String? formatted = record.delayFormatted?.trim();
+    if (formatted != null && formatted.isNotEmpty) return formatted;
+    if (record.delayMinutes == null) return '—';
+    return '${record.delayMinutes} ${'attendance.overview.minutes'.tr()}';
+  }
+
   static String _formattedDate(BuildContext context, String? rawDate) {
     final DateTime? date = DateTime.tryParse(rawDate ?? '');
     if (date == null) return rawDate ?? '—';
@@ -131,7 +147,7 @@ class AttendanceOverviewRecordCard extends StatelessWidget {
   ) {
     final String? display = displayValue?.trim();
     if (display != null && display.isNotEmpty) return display;
-    final DateTime? dateTime = DateTime.tryParse(timestamp ?? '');
+    final DateTime? dateTime = DateTime.tryParse(timestamp ?? '')?.toLocal();
     return dateTime == null
         ? '—'
         : DateFormat.jm(context.locale.toString()).format(dateTime);
@@ -145,7 +161,11 @@ class AttendanceOverviewRecordCard extends StatelessWidget {
         (record.hourlyDetails?.totalMinutes == null
             ? null
             : record.hourlyDetails!.totalMinutes! / 60);
-    return hours == null ? '—' : '${hours.toStringAsFixed(2)} h';
+    return hours == null
+        ? '—'
+        : 'common.hoursShort'.tr(
+            namedArgs: <String, String>{'value': hours.toStringAsFixed(2)},
+          );
   }
 
   static Color _statusColor(BuildContext context, String? status) {
@@ -169,13 +189,24 @@ class AttendanceOverviewRecordCard extends StatelessWidget {
 }
 
 class _StatusBadge extends StatelessWidget {
-  const _StatusBadge({required this.status, required this.color});
+  const _StatusBadge({
+    required this.status,
+    required this.statusLabel,
+    required this.color,
+  });
 
   final String? status;
+  final String? statusLabel;
   final Color color;
 
   @override
   Widget build(BuildContext context) {
+    final String key = 'attendance.overview.status.${status ?? 'all'}';
+    final String resolvedLabel = key.trExists()
+        ? key.tr()
+        : (statusLabel != null && statusLabel!.trim().isNotEmpty
+              ? statusLabel!.trim()
+              : (status ?? '—'));
     return DecoratedBox(
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.12),
@@ -184,7 +215,7 @@ class _StatusBadge extends StatelessWidget {
       child: Padding(
         padding: EdgeInsets.symmetric(horizontal: 10.w, vertical: 5.h),
         child: Text(
-          'attendance.overview.status.${status ?? 'all'}'.tr(),
+          resolvedLabel,
           style: FontStyles.sansSemiBold(
             context,
             fontSize: 10.sp,

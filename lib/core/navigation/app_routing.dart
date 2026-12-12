@@ -9,9 +9,7 @@ import 'package:serv5_hub/core/navigation/app_routes.dart';
 import 'package:serv5_hub/core/network/auth_session_manager.dart';
 import 'package:serv5_hub/features/auth/presentation/manager/auth_cubit.dart';
 import 'package:serv5_hub/features/auth/presentation/manager/auth_state.dart';
-import 'package:serv5_hub/features/auth/presentation/view/forgot_password_view.dart';
 import 'package:serv5_hub/features/auth/presentation/view/login_view.dart';
-import 'package:serv5_hub/features/auth/presentation/view/reset_password_view.dart';
 import 'package:serv5_hub/features/auth/presentation/view/session_check_view.dart';
 import 'package:serv5_hub/features/auth/presentation/view/splash_view.dart';
 import 'package:serv5_hub/features/notifications/presentation/view/notifications_view.dart';
@@ -28,8 +26,10 @@ import 'package:serv5_hub/features/home/presentation/manager/home_cubit.dart';
 import 'package:serv5_hub/features/attendance/presentation/view/attendance_details_view.dart';
 import 'package:serv5_hub/features/attendance/presentation/view/absences_view.dart';
 import 'package:serv5_hub/features/attendance/presentation/view/attendance_overview_view.dart';
+import 'package:serv5_hub/features/attendance/presentation/view/early_checkout_requests_view.dart';
 import 'package:serv5_hub/features/attendance/presentation/manager/absences_cubit.dart';
 import 'package:serv5_hub/features/attendance/presentation/manager/attendance_overview_cubit.dart';
+import 'package:serv5_hub/features/attendance/presentation/manager/early_checkout_requests_cubit.dart';
 import 'package:serv5_hub/features/home/presentation/view/home_view.dart';
 import 'package:serv5_hub/features/legacy_website/presentation/manager/legacy_website_cubit.dart';
 import 'package:serv5_hub/features/legacy_website/presentation/view/legacy_website_view.dart';
@@ -105,7 +105,17 @@ abstract class AppRouter {
 
   static final AppRouteObserver routeObserver = AppRouteObserver();
 
-  static final GoRouter router = createRouter();
+  static GoRouter _router = createRouter();
+
+  static GoRouter get router => _router;
+
+  /// Rebuilds the shared [router] instance so tests can bind a fresh
+  /// [AuthSessionManager] after resetting [getIt].
+  static void resetRouter() {
+    _router.dispose();
+    routeObserver.reset();
+    _router = createRouter();
+  }
 
   static String? evaluateRedirect({
     required String matchedLocation,
@@ -130,33 +140,27 @@ abstract class AppRouter {
       return null;
     }
 
-    const Set<String> protectedRoutes = <String>{
-      AppRoutes.home,
-      AppRoutes.requests,
-      AppRoutes.tasks,
-      AppRoutes.profile,
-      AppRoutes.personalInformation,
-      AppRoutes.employmentDetails,
-      AppRoutes.settings,
-      AppRoutes.privacyPolicy,
-      AppRoutes.termsAndConditions,
-      AppRoutes.notifications,
-      AppRoutes.absences,
-      AppRoutes.attendanceOverview,
+    const Set<String> publicRoutes = <String>{
+      AppRoutes.splash,
+      AppRoutes.sessionCheck,
+      AppRoutes.login,
     };
-    if (!manager.isAuthenticated &&
-        (protectedRoutes.contains(matchedLocation) ||
-            matchedLocation.startsWith('${AppRoutes.tasks}/'))) {
+    if (!manager.isAuthenticated && !publicRoutes.contains(matchedLocation)) {
       return AppRoutes.login;
     }
     if (matchedLocation == AppRoutes.absences &&
         manager.isAuthenticated &&
-        manager.userRole != 'super_admin') {
+        !AuthSessionManager.isAdminRole(manager.userRole)) {
       return AppRoutes.home;
     }
     if (matchedLocation == AppRoutes.attendanceOverview &&
         manager.isAuthenticated &&
-        manager.userRole != 'super_admin') {
+        !AuthSessionManager.isAdminRole(manager.userRole)) {
+      return AppRoutes.home;
+    }
+    if (matchedLocation == AppRoutes.earlyCheckoutRequests &&
+        manager.isAuthenticated &&
+        !AuthSessionManager.isSuperAdminRole(manager.userRole)) {
       return AppRoutes.home;
     }
 
@@ -255,7 +259,12 @@ abstract class AppRouter {
         GoRoute(
           path: AppRoutes.sessionCheck,
           builder: (BuildContext context, GoRouterState state) =>
-              const SessionCheckView(),
+              getIt.isRegistered<AuthCubit>()
+              ? BlocProvider<AuthCubit>(
+                  create: (_) => getIt<AuthCubit>(),
+                  child: const SessionCheckView(),
+                )
+              : const SessionCheckView(),
         ),
         GoRoute(
           path: AppRoutes.login,
@@ -263,11 +272,16 @@ abstract class AppRouter {
             final Map<Object?, Object?>? extra = state.extra is Map
                 ? (state.extra! as Map).cast<Object?, Object?>()
                 : null;
+            final bool expiredFromSession =
+                resolvedSessionManager?.sessionExpired ?? false;
+            if (expiredFromSession) {
+              resolvedSessionManager?.acknowledgeSessionExpired();
+            }
             return BlocProvider<AuthCubit>(
               create: (_) => getIt<AuthCubit>(),
               child: LoginView(
-                showResetSuccess: extra?['resetSuccess'] == true,
-                showSessionExpired: extra?['sessionExpired'] == true,
+                showSessionExpired:
+                    extra?['sessionExpired'] == true || expiredFromSession,
               ),
             );
           },
@@ -316,9 +330,11 @@ abstract class AppRouter {
                             create: (_) => getIt<HomeCubit>(),
                           ),
                           BlocProvider<AuthCubit>(
-                            create: (_) =>
-                                getIt<AuthCubit>()
-                                  ..loadCurrentUser(useCachedUser: false),
+                            create: (_) => getIt<AuthCubit>()
+                              ..loadCurrentUser(
+                                forceRefresh: true,
+                                useCachedUser: true,
+                              ),
                           ),
                           BlocProvider<CheckInCubit>(
                             create: (_) =>
@@ -381,9 +397,11 @@ abstract class AppRouter {
                   name: AppRoutes.profileName,
                   builder: (BuildContext context, GoRouterState state) =>
                       BlocProvider<AuthCubit>(
-                        create: (_) =>
-                            getIt<AuthCubit>()
-                              ..loadCurrentUser(useCachedUser: false),
+                        create: (_) => getIt<AuthCubit>()
+                          ..loadCurrentUser(
+                            forceRefresh: true,
+                            useCachedUser: true,
+                          ),
                         child: const ProfileView(),
                       ),
                 ),
@@ -396,6 +414,11 @@ abstract class AppRouter {
           name: AppRoutes.attendanceDetailsName,
           builder: (BuildContext context, GoRouterState state) {
             final Map<String, String> query = state.uri.queryParameters;
+            final AuthSessionManager? currentSession =
+                resolvedSessionManager ??
+                (getIt.isRegistered<AuthSessionManager>()
+                    ? getIt<AuthSessionManager>()
+                    : null);
             final AttendanceDetailsState initialState = AttendanceDetailsState(
               isCheckedIn: query['checkedIn'] == 'true',
               checkInTime: _dateTimeFromQuery(query['checkIn']),
@@ -403,6 +426,13 @@ abstract class AppRouter {
               workingDuration: Duration(
                 seconds: int.tryParse(query['duration'] ?? '') ?? 0,
               ),
+              formattedDate: query['formattedDate'],
+              statusLabel: query['statusLabel'],
+              delayMinutes: int.tryParse(query['delayMinutes'] ?? ''),
+              isAuthenticated: currentSession?.isAuthenticated ?? false,
+              userRole: currentSession?.isAuthenticated == true
+                  ? currentSession?.userRole
+                  : null,
             );
 
             return BlocProvider<AttendanceDetailsCubit>(
@@ -431,28 +461,21 @@ abstract class AppRouter {
               ),
         ),
         GoRoute(
+          path: AppRoutes.earlyCheckoutRequests,
+          name: AppRoutes.earlyCheckoutRequestsName,
+          builder: (BuildContext context, GoRouterState state) =>
+              BlocProvider<EarlyCheckoutRequestsCubit>(
+                create: (_) => getIt<EarlyCheckoutRequestsCubit>(),
+                child: const EarlyCheckoutRequestsView(),
+              ),
+        ),
+        GoRoute(
           path: AppRoutes.legacyWebsiteCheckIn,
           name: AppRoutes.legacyWebsiteCheckInName,
           builder: (BuildContext context, GoRouterState state) =>
               BlocProvider<LegacyWebsiteCubit>(
                 create: (_) => getIt<LegacyWebsiteCubit>()..load(),
                 child: const LegacyWebsiteView(),
-              ),
-        ),
-        GoRoute(
-          path: AppRoutes.forgotPassword,
-          builder: (BuildContext context, GoRouterState state) =>
-              BlocProvider<AuthCubit>(
-                create: (_) => getIt<AuthCubit>(),
-                child: const ForgotPasswordView(),
-              ),
-        ),
-        GoRoute(
-          path: AppRoutes.resetPassword,
-          builder: (BuildContext context, GoRouterState state) =>
-              BlocProvider<AuthCubit>(
-                create: (_) => getIt<AuthCubit>(),
-                child: const ResetPasswordView(),
               ),
         ),
         GoRoute(

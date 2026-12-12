@@ -40,7 +40,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       data: <String, dynamic>{
         'identifier': identifier,
         'password': password,
-        'remember_me': true,
+        'remember_me': rememberMe,
         'device_id': deviceId,
       },
       options: Options(
@@ -67,6 +67,18 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         );
       }
 
+      final Map<String, dynamic>? cachedUserMap = authResult.user == null
+          ? authResult.employee
+          : CurrentUserModel.fromJson(<String, dynamic>{
+              'data': <String, dynamic>{
+                if (authResult.role != null) 'role': authResult.role,
+                if (authResult.permissions != null)
+                  'permissions': authResult.permissions,
+                'user': authResult.user,
+                if (authResult.profile != null) 'profile': authResult.profile,
+              },
+            }).toJson();
+
       await _sessionManager.persistAuthenticatedSession(
         accessToken: authResult.accessToken!,
         refreshToken: authResult.refreshToken,
@@ -74,16 +86,16 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           expiresAt: authResult.accessExpiresAt,
           expiresInSeconds: authResult.expiresInSeconds,
         ),
-        refreshExpiresAt: authResult.refreshExpiresAt,
+        refreshExpiresAt: TokenStorageService.resolveUtcExpiryIso(
+          expiresAt: authResult.refreshExpiresAt,
+          expiresInSeconds: authResult.refreshExpiresInSeconds,
+        ),
         userRole:
+            authResult.role ??
             authResult.user?['role']?.toString() ??
             AuthSessionManager.extractRoleFromUserJson(authResult.user) ??
             authResult.employee?['role']?.toString(),
-        userJson: authResult.user == null
-            ? authResult.employee
-            : CurrentUserModel.fromJson(<String, dynamic>{
-                'data': <String, dynamic>{'user': authResult.user},
-              }).toJson(),
+        userJson: cachedUserMap,
       );
       return authResult;
     });
@@ -91,6 +103,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<CurrentUser> getCurrentUser() async {
+    final int epochAtStart = _sessionManager.sessionEpoch;
     final result = await _apiService.get(
       urlEndPoint: ApisEndpoints.me,
       options: Options(headers: <String, String>{'Accept': 'application/json'}),
@@ -110,6 +123,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       await _sessionManager.updateCachedUser(
         userJson: currentUser.toJson(),
         userRole: currentUser.role,
+        expectedEpoch: epochAtStart,
       );
       return currentUser;
     });
@@ -117,9 +131,18 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<void> logout() async {
+    final String? refreshToken = await _apiService.tokenService
+        .getRefreshToken();
+    final String? trimmedRefreshToken = refreshToken?.trim();
     final result = await _apiService.post(
       urlEndPoint: ApisEndpoints.logout,
-      options: Options(headers: <String, String>{'Accept': 'application/json'}),
+      data: trimmedRefreshToken != null && trimmedRefreshToken.isNotEmpty
+          ? <String, dynamic>{AuthApiKey.refreshToken: trimmedRefreshToken}
+          : null,
+      options: Options(
+        headers: <String, String>{'Accept': 'application/json'},
+        extra: <String, dynamic>{ApiService.skipAuthRefreshExtraKey: true},
+      ),
     );
 
     result.fold((Failure failure) => throw failure, (_) {});

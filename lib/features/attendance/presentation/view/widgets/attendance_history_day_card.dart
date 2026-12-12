@@ -23,16 +23,14 @@ class AttendanceHistoryDayCard extends StatelessWidget {
     final Color? statusBackground = _serverColor(day.statusBg);
     final String fallbackStatusColor = _fallbackStatus(context, day.status);
     final String translatedStatus = _statusLabel(context, day.status);
+    final bool isArabic = context.locale.languageCode == 'ar';
+    final String? serverStatusFallback = isArabic
+        ? (day.statusLabelAr ?? day.statusLabel)
+        : day.statusLabel;
     final String label = translatedStatus == '—'
-        ? (day.statusLabel ?? '—')
+        ? (serverStatusFallback ?? '—')
         : translatedStatus;
-    final String dateLabel = localizedAttendanceValue(
-      context,
-      day.dayDateLabel,
-      day.dayName,
-      null,
-      day.date ?? '—',
-    );
+    final String dateLabel = _resolveDateLabel(context);
 
     return Container(
       key: ValueKey<String>('attendance-history-day-$index'),
@@ -100,6 +98,32 @@ class AttendanceHistoryDayCard extends StatelessWidget {
           ),
         ],
       ),
+    );
+  }
+
+  String _resolveDateLabel(BuildContext context) {
+    final bool isArabic = context.locale.languageCode == 'ar';
+    if (isArabic) {
+      if (day.dayDateLabelAr != null && day.dayDateLabelAr!.trim().isNotEmpty) {
+        return day.dayDateLabelAr!.trim();
+      }
+      final DateTime? parsed = DateTime.tryParse(day.date ?? '');
+      if (parsed != null) {
+        return DateFormat('EEEE، d MMMM y', 'ar').format(parsed);
+      }
+      if (day.dayName != null &&
+          day.dayName!.trim().isNotEmpty &&
+          day.date != null &&
+          day.date!.trim().isNotEmpty) {
+        return '${day.dayName!.trim()} · ${day.date!.trim()}';
+      }
+    }
+    return localizedAttendanceValue(
+      context,
+      day.dayDateLabel,
+      day.dayDateLabelAr,
+      day.dayDateLabel,
+      day.date ?? '—',
     );
   }
 

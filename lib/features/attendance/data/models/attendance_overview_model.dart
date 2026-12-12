@@ -1,4 +1,5 @@
 import '../../domain/entities/attendance_overview_entity.dart';
+import 'attendance_delay_details_model.dart';
 
 class AttendanceOverviewModel {
   const AttendanceOverviewModel(this.entity);
@@ -29,6 +30,12 @@ class AttendanceOverviewModel {
           totalWorkHours: _nullableDouble(summary['total_work_hours']),
           formattedWorkTime: _str(summary['formatted_work_time']),
           formattedDelayTime: _str(summary['formatted_delay_time']),
+          delayFormatted: _str(summary['delay_formatted']),
+          delayDetails: summary['delay_details'] is Map
+              ? AttendanceDelayDetailsModel.fromJson(
+                  Map<String, dynamic>.from(summary['delay_details'] as Map),
+                )
+              : null,
         ),
         pagination: AttendanceOverviewPaginationEntity(
           currentPage: _nullableInt(pagination['current_page']),
@@ -77,6 +84,12 @@ AttendanceOverviewRecordEntity _record(Map<String, dynamic> json) {
     checkInTime: _str(json['check_in_time']),
     checkOutTime: _str(json['check_out_time']),
     delayMinutes: _nullableInt(json['delay_minutes']),
+    delayFormatted: _str(json['delay_formatted']),
+    delayDetails: json['delay_details'] is Map
+        ? AttendanceDelayDetailsModel.fromJson(
+            Map<String, dynamic>.from(json['delay_details'] as Map),
+          )
+        : null,
     workMinutes: _nullableInt(json['work_minutes']),
     workHours: _nullableDouble(json['work_hours']),
     note: _str(json['note']),

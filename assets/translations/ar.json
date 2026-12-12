@@ -8,6 +8,19 @@
   "loginTitle": "تسجيل الدخول",
   "noDataFound": "لا توجد بيانات.",
   "somethingWentWrong": "حدث خطأ ما.",
+  "common": {
+    "retry": "إعادة المحاولة",
+    "hoursShort": "{value} س"
+  },
+  "splash": {
+    "tagline": "إدارة القوى العاملة، في مكان واحد.",
+    "version": "تطبيق الموظفين · الإصدار 1.0.0"
+  },
+  "sessionCheck": {
+    "title": "جارٍ التحقق من الجلسة",
+    "subtitle": "نقوم بتجهيز مساحة عملك بأمان.",
+    "protected": "جلستك محمية."
+  },
   "errors": {
     "notFound": "الصفحة غير موجودة",
     "pageNotFound": "تعذر العثور على الصفحة المطلوبة.",
@@ -52,7 +65,10 @@
     "verifyStep": "التحقق",
     "newPasswordStep": "كلمة مرور جديدة",
     "doneStep": "تم",
-    "hide": "إخفاء"
+    "hide": "إخفاء",
+    "resetTokenLabel": "رمز إعادة التعيين",
+    "resetTokenHint": "أدخل رمز إعادة التعيين من بريدك الإلكتروني",
+    "resetTokenRequired": "أدخل رمز إعادة التعيين المرسل إلى بريدك الإلكتروني."
   },
   "home": {
     "date": "الثلاثاء، 14 مايو 2024",
@@ -78,7 +94,8 @@
       "minimumDuration": "يمكنك تسجيل الانصراف بعد استكمال الحد الأدنى لمدة العمل.",
       "minimumDurationWithTime": "يمكنك تسجيل الانصراف الساعة {time}.",
       "minimumDurationRemaining": "يمكنك تسجيل الانصراف بعد {duration}.",
-      "availableNow": "يمكنك تسجيل الانصراف الآن."
+      "availableNow": "يمكنك تسجيل الانصراف الآن.",
+      "earlyCheckoutApproved": "تمت الموافقة على الانصراف المبكر من قِبل السوبر أدمن. يمكنك تسجيل الانصراف الآن."
     },
     "notCheckedIn": "لم يتم تسجيل الحضور",
     "scheduledStartMessage": "موعد بدء دوامك هو 09:00 صباحًا",
@@ -164,6 +181,10 @@
     "invalidReason": "لا يمكن أن يتكون السبب من مسافات فقط.",
     "requestedDateRequired": "اختر التاريخ.",
     "requestedTimeRequired": "اختر وقت الإذن.",
+    "pastDateNotAllowed": "لا يمكن اختيار تاريخ سابق. اختر اليوم أو تاريخًا لاحقًا.",
+    "pastTimeNotAllowed": "هذا الوقت قد مضى بالفعل. اختر وقتًا لاحقًا.",
+    "timeClearedAfterDateChange": "الوقت المختار قد مضى في التاريخ الجديد. اختر الوقت مرة أخرى.",
+    "durationCrossesMidnight": "يجب أن ينتهي الإذن قبل منتصف الليل. قلّل المدة أو اختر وقتًا أبكر.",
     "noLeaveTypes": "لا تتوفر أنواع إجازات يومية.",
     "requestSubmitted": "تم إرسال طلبك.",
     "loadMore": "عرض المزيد",
@@ -193,8 +214,7 @@
       "urgent": "عاجلة",
       "high": "عالية",
       "medium": "متوسطة",
-      "low": "منخفضة",
-      "urgent": "عاجلة"
+      "low": "منخفضة"
     },
     "status": {
       "pending": "قيد الانتظار",
@@ -214,7 +234,10 @@
     "assigneeIds": "أرقام الموظفين المسند إليهم (مفصولة بفواصل)",
     "teamId": "رقم الفريق (اختياري)",
     "invalidNumericId": "أدخل رقمًا صحيحًا.",
+    "invalidAssigneeIds": "أدخل أرقام موظفين صحيحة موجبة مفصولة بفواصل.",
     "dueDate": "تاريخ الاستحقاق",
+    "dueTime": "وقت الاستحقاق",
+    "pastDueTimeNotAllowed": "لا يمكن أن يكون تاريخ ووقت الاستحقاق في الماضي.",
     "requiredField": "هذا الحقل مطلوب.",
     "createTask": "إنشاء مهمة",
     "createFailed": "تعذر إنشاء المهمة. يرجى المحاولة مرة أخرى.",
@@ -255,7 +278,8 @@
       "locationServiceDisabled": "فعّل GPS أو خدمات الموقع ثم أعد المحاولة.",
       "locationUnavailable": "تعذر تحديد الموقع الحالي. أعد المحاولة في مكان تتوفر فيه إشارة GPS.",
       "inaccurateLocation": "دقة الموقع غير كافية. انتقل إلى مكان مفتوح ثم أعد المحاولة.",
-      "deviceIdUnavailable": "معرّف الجهاز غير متاح، لذلك تعذر تسجيل الحضور."
+      "deviceIdUnavailable": "معرّف الجهاز غير متاح، لذلك تعذر تسجيل الحضور.",
+      "mockLocationDetected": "تم اكتشاف موقع وهمي. يرجى إيقاف تطبيقات تزييف الموقع والمحاولة مرة أخرى."
     },
     "today": "اليوم",
     "history": "السجل",
@@ -272,6 +296,18 @@
       "noMatchingEmployees": "لا يوجد موظفون مطابقون لبحثك.",
       "employeeListError": "تعذر تحميل قائمة الموظفين.",
       "dateRange": "النطاق الزمني",
+      "enterDatesManually": "إدخال التاريخ يدويًا",
+      "switchToCalendar": "الاختيار من التقويم",
+      "fromDate": "من تاريخ",
+      "toDate": "إلى تاريخ",
+      "dateRequired": "أدخل التاريخ.",
+      "invalidDateFormat": "أدخل تاريخًا صحيحًا (يوم/شهر/سنة).",
+      "dateOutOfRange": "التاريخ خارج النطاق المسموح به.",
+      "invalidDateRange": "يجب أن يكون تاريخ النهاية في نفس تاريخ البداية أو بعده.",
+      "exportPdf": "تصدير تقرير PDF",
+      "exportFailed": "تعذر تصدير التقرير. حاول مرة أخرى.",
+      "reportGeneratedAt": "تاريخ الإصدار",
+      "statusFilter": "الحالة",
       "delay": "التأخير",
       "minutes": "دقيقة",
       "records": "سجلات الحضور",
@@ -315,6 +351,28 @@
       "sessionExpired": "انتهت جلستك. يرجى تسجيل الدخول مرة أخرى.",
       "forbidden": "ليس لديك صلاحية لعرض حالات الغياب.",
       "retry": "إعادة المحاولة"
+    },
+    "earlyCheckout": {
+      "requestAction": "طلب انصراف مبكر",
+      "requestTitle": "طلب انصراف مبكر",
+      "requestDescription": "تقديم طلب انصراف مبكر قبل إتمام 5 ساعات عمل. يتطلب موافقة السوبر أدمن.",
+      "reasonHint": "أدخل سبب الانصراف المبكر",
+      "reasonRequired": "يرجى إدخال سبب الانصراف المبكر.",
+      "submit": "إرسال الطلب",
+      "submitting": "جارٍ إرسال طلب الانصراف المبكر...",
+      "requestSubmitted": "تم إرسال طلب الانصراف المبكر بنجاح.",
+      "requestsEntry": "طلبات الانصراف المبكر",
+      "requestsTitle": "طلبات الانصراف المبكر",
+      "emptyRequests": "لا توجد طلبات انصراف مبكر.",
+      "forbidden": "فقط السوبر أدمن يمكنه إدارة طلبات الانصراف المبكر.",
+      "approve": "موافقة",
+      "reject": "رفض",
+      "approveTitle": "اعتماد الانصراف المبكر",
+      "rejectTitle": "رفض الانصراف المبكر",
+      "decisionReasonHint": "ملاحظة القرار (اختياري)",
+      "approvedBanner": "تمت الموافقة على الانصراف المبكر — يمكنك تسجيل الانصراف الآن",
+      "pendingBanner": "طلب الانصراف المبكر قيد المراجعة",
+      "rejectedBanner": "تم رفض طلب الانصراف المبكر"
     },
     "present": "حاضر",
     "late": "متأخر",
@@ -411,6 +469,14 @@
     "managerValue": "خالد السالم",
     "status": "الحالة الوظيفية",
     "statusValue": "نشط",
+    "statusInactive": "غير نشط",
+    "roles": {
+      "superAdmin": "سوبر أدمن",
+      "hrManager": "مدير الموارد البشرية",
+      "admin": "مدير النظام",
+      "manager": "مدير",
+      "employee": "موظف"
+    },
     "joiningDate": "تاريخ الانضمام",
     "fullName": "الاسم الكامل",
     "email": "البريد الإلكتروني",

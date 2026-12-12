@@ -17,6 +17,11 @@ class TaskCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final AppColorsExtension colors = context.colors;
 
+    final String subtitle = <String>[
+      task.team.trim(),
+      task.description.trim(),
+    ].where((String part) => part.isNotEmpty).join(' · ');
+
     return Material(
       color: colors.surface,
       shape: RoundedRectangleBorder(
@@ -51,18 +56,20 @@ class TaskCard extends StatelessWidget {
                   TaskStatusBadge(status: null, priority: task.priority),
                 ],
               ),
-              SizedBox(height: 7.h),
-              Text(
-                '${task.team} · ${task.description}',
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: FontStyles.sansRegular(
-                  context,
-                  fontSize: 12.5.sp,
-                  color: colors.textSecondary,
-                  height: 1.35,
+              if (subtitle.isNotEmpty) ...<Widget>[
+                SizedBox(height: 7.h),
+                Text(
+                  subtitle,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: FontStyles.sansRegular(
+                    context,
+                    fontSize: 12.5.sp,
+                    color: colors.textSecondary,
+                    height: 1.35,
+                  ),
                 ),
-              ),
+              ],
               if (task.status == TaskStatus.inProgress) ...<Widget>[
                 SizedBox(height: 12.h),
                 ClipRRect(

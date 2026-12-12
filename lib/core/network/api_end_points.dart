@@ -7,11 +7,16 @@ class ApisEndpoints {
   static const String refresh = 'auth/refresh';
   static const String me = 'auth/me';
   static const String logout = 'auth/logout';
-  static const String bindDevice = 'attendance/bind-device';
   static const String checkIn = 'attendance/check-in';
   static const String checkOut = 'attendance/check-out';
   static const String attendanceToday = 'attendance/today';
   static const String attendanceHistory = 'attendance/history';
+  static const String earlyCheckoutRequest =
+      'attendance/early-checkout-request';
+  static const String earlyCheckoutRequests =
+      'attendance/early-checkout-requests';
+  static String earlyCheckoutDecision(String attendanceId) =>
+      'attendance/$attendanceId/early-checkout-decision';
   static const String leaveBalances = 'leaves/balances';
   static const String leaves = 'leaves';
   static const String tasks = 'tasks';

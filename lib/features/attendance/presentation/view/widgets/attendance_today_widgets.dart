@@ -12,17 +12,34 @@ class AttendanceTodaySummary extends StatelessWidget {
     required this.checkInTime,
     required this.isCheckedIn,
     required this.workingDuration,
+    this.formattedDate,
+    this.statusLabel,
+    this.delayMinutes,
     super.key,
   });
 
   final DateTime? checkInTime;
   final bool isCheckedIn;
   final Duration workingDuration;
+  final String? formattedDate;
+  final String? statusLabel;
+  final int? delayMinutes;
 
   @override
   Widget build(BuildContext context) {
     final AppColorsExtension colors = context.colors;
     final bool hasAttendance = checkInTime != null;
+    final String? trimmedStatus = statusLabel?.trim();
+    final String headingStatus = !hasAttendance
+        ? 'attendance.notStarted'.tr()
+        : (trimmedStatus != null && trimmedStatus.isNotEmpty)
+        ? trimmedStatus
+        : 'attendance.present'.tr();
+    final String dateText =
+        formattedDate != null && formattedDate!.trim().isNotEmpty
+        ? formattedDate!.trim()
+        : DateFormat.yMMMMEEEEd(context.locale.languageCode)
+              .format(checkInTime ?? DateTime.now());
 
     return Container(
       width: double.infinity,
@@ -48,9 +65,7 @@ class AttendanceTodaySummary extends StatelessWidget {
               SizedBox(width: 8.w),
               Expanded(
                 child: Text(
-                  hasAttendance
-                      ? 'attendance.present'.tr()
-                      : 'attendance.notStarted'.tr(),
+                  headingStatus,
                   style: FontStyles.sansBold(
                     context,
                     fontSize: 15.sp,
@@ -69,7 +84,7 @@ class AttendanceTodaySummary extends StatelessWidget {
           ),
           SizedBox(height: 14.h),
           Text(
-            'home.date'.tr(),
+            dateText,
             style: FontStyles.sansSemiBold(
               context,
               fontSize: 13.sp,
@@ -111,16 +126,24 @@ class AttendanceTodayCard extends StatelessWidget {
     required this.checkInTime,
     required this.checkOutTime,
     required this.isCheckedIn,
+    this.statusLabel,
     super.key,
   });
 
   final DateTime? checkInTime;
   final DateTime? checkOutTime;
   final bool isCheckedIn;
+  final String? statusLabel;
 
   @override
   Widget build(BuildContext context) {
     final AppColorsExtension colors = context.colors;
+    final String? trimmedStatus = statusLabel?.trim();
+    final String resolvedStatus = checkInTime == null
+        ? 'attendance.notStarted'.tr()
+        : (trimmedStatus != null && trimmedStatus.isNotEmpty)
+        ? trimmedStatus
+        : 'attendance.present'.tr();
 
     return AttendanceOutlinedCard(
       child: Column(
@@ -148,9 +171,7 @@ class AttendanceTodayCard extends StatelessWidget {
           _rowDivider(colors),
           AttendanceInfoRow(
             label: 'attendance.status'.tr(),
-            value: checkInTime == null
-                ? 'attendance.notStarted'.tr()
-                : 'attendance.present'.tr(),
+            value: resolvedStatus,
             badge: true,
           ),
         ],

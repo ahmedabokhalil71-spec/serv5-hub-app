@@ -10,7 +10,6 @@ import 'package:serv5_hub/core/services/persistent_device_id_service.dart';
 import 'package:serv5_hub/core/utils/constants/storage_keys.dart';
 import 'package:serv5_hub/core/utils/shared_prefrences_helper.dart';
 import 'package:serv5_hub/features/auth/data/datasource/auth_remote_data_source.dart';
-import 'package:serv5_hub/features/auth/data/datasource/auth_local_data_source.dart';
 import 'package:serv5_hub/features/auth/data/models/current_user_model.dart';
 import 'package:serv5_hub/features/auth/data/repo/auth_repo_impl.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -138,7 +137,6 @@ void main() {
         enableLogger: false,
       );
       final AuthRepoImpl repo = AuthRepoImpl(
-        _UnusedLocalDataSource(),
         AuthRemoteDataSourceImpl(apiService, sessionManager),
         deviceIdService: PersistentDeviceIdService(prefs),
       );
@@ -154,7 +152,7 @@ void main() {
       expect(adapter.request?.data, <String, dynamic>{
         'identifier': 'user@example.com',
         'password': 'password',
-        'remember_me': true,
+        'remember_me': false,
         'device_id': prefs.getString(StorageKeys.loginDeviceId),
       });
       expect(result.accessToken, 'access-secret');
@@ -213,7 +211,6 @@ void main() {
         enableLogger: false,
       );
       final AuthRepoImpl repo = AuthRepoImpl(
-        _UnusedLocalDataSource(),
         AuthRemoteDataSourceImpl(apiService, sessionManager),
         deviceIdService: PersistentDeviceIdService(prefs),
       );
@@ -228,15 +225,35 @@ void main() {
       }
     }
   });
-}
 
-class _UnusedLocalDataSource implements AuthLocalDataSource {
-  @override
-  Future<void> requestPasswordReset(String identifier) async {}
+  test('CurrentUserModel parses /auth/me data.role, permissions, user, and profile.team', () {
+    final CurrentUserModel model = CurrentUserModel.fromJson(<String, dynamic>{
+      'success': true,
+      'data': <String, dynamic>{
+        'role': 'admin',
+        'permissions': <String, dynamic>{'attendance.overview': true},
+        'user': <String, dynamic>{
+          'id': 7,
+          'employee_id': 'EMP-07',
+          'name': 'Heba',
+          'email': 'heba@serv5.com',
+          'is_active': true,
+        },
+        'profile': <String, dynamic>{
+          'phone': '+201000000000',
+          'company': <String, dynamic>{'id': 1, 'name': 'Serv5'},
+          'branch': <String, dynamic>{'id': 2, 'name': 'Mansoura'},
+          'team': <String, dynamic>{'id': 3, 'name': 'Operations'},
+        },
+      },
+    });
 
-  @override
-  Future<void> resetPassword({
-    required String password,
-    required String confirmation,
-  }) async {}
+    expect(model.role, 'admin');
+    expect(model.permissions['attendance.overview'], isTrue);
+    expect(model.profile.phone, '+201000000000');
+    expect(model.profile.company?.name, 'Serv5');
+    expect(model.profile.branch?.name, 'Mansoura');
+    expect(model.profile.team?.name, 'Operations');
+    expect(model.team?['name'], 'Operations');
+  });
 }

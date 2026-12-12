@@ -1,8 +1,7 @@
 # Serv5 Hub
 
 Flutter client for Serv5 company apps. One pub package, feature-first Clean
-Architecture; feature code currently lives in `lib/features/auth/` and
-`lib/features/home/`.
+Architecture; feature code lives under `lib/features/{attendance,auth,home,legacy_website,notifications,profile,requests,tasks}/`.
 
 ## Read first
 
@@ -12,7 +11,8 @@ Architecture; feature code currently lives in `lib/features/auth/` and
   (architecture, design system, networking, create/modify feature, API
   collection, debugging). They are not surfaced automatically; open the
   matching one explicitly.
-- `docs/app_collection.json` is the Postman API contract. Read it before
+- `docs/Serv5_Hub_Complete_API.postman_collection.json` and
+  `docs/MOBILE_API_DOCUMENTATION.md` are the API contract docs. Read them before
   changing endpoints, payloads, or response models.
 
 ## Commands
@@ -65,9 +65,10 @@ flutter run --dart-define=BASE_URL=https://hub.serv5group.com/api/v1/
   `lib/core/navigation/app_routing.dart`. Navigate with
   `context.pushNamed` / `goNamed` / `pop` from
   `navigation_context_extension.dart`.
-- `AppRouter.evaluateRedirect` is currently a no-op (always returns `null`);
-  auth routing is done by `SplashView` -> `SessionCheckView`. Do not assume a
-  global auth guard protects new routes.
+- `AppRouter.evaluateRedirect` enforces a default-deny auth guard allowing only
+  public routes (`/splash`, `/session-check`, `/login`) when unauthenticated,
+  and enforces role checks for admin routes (`/absences`, `/attendance-overview`,
+  `/early-checkout-requests`).
 - `AppExtraCodec` preserves only `String` / `num` / `bool` route `extra` values.
   Pass complex state through query parameters or reload it instead.
 - `AuthSessionManager` is GoRouter's `refreshListenable`. Token attachment,
@@ -106,9 +107,9 @@ flutter run --dart-define=BASE_URL=https://hub.serv5group.com/api/v1/
 - Some existing auth copy is still hardcoded; do not copy that pattern for new
   or changed text.
 - Localization is easy_localization from `assets/translations/`. Add every new
-  key to `ar.json` and `en.json`; do not hardcode user-facing strings. App
-  startup locale is `en`, while API requests default to `ar` when no locale is
-  stored.
+  key to `ar.json` and `en.json`; do not hardcode user-facing strings. Both app
+  startup locale and API `Accept-Language` fallback default to `en` when no
+  locale is stored.
 
 ## Gotchas
 
@@ -118,8 +119,10 @@ flutter run --dart-define=BASE_URL=https://hub.serv5group.com/api/v1/
 - Keep the misspelled public paths `tocken_storage_service.dart` and
   `shared_prefrences_helper.dart` (and `SharedPrefsHelper`); renaming requires
   updating all imports and tests.
-- Android application id is the placeholder `com.example.serv5_hub`, and the
-  release build is signed with the debug key. Raise this before release work.
+- Android application id is the placeholder `com.example.serv5_hub` (and iOS
+  bundle id `com.example.serv5Hub`). Release builds require an untracked
+  `android/key.properties` or `SERV5_KEYSTORE_*` CI environment variables.
+  Confirm production IDs and signing credentials before release work.
 - `lib/main.dart` re-exports `app.dart`, so `package:serv5_hub/main.dart`
   exposes `App` / `Serv5HubApp`.
 - `analysis_options.yaml` analyzes `lib/` and `test/` only; `android/`, `ios/`,

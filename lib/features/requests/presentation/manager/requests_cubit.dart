@@ -37,6 +37,7 @@ class RequestsCubit extends Cubit<RequestsState> {
     emit(
       state.copyWith(
         isLoading: true,
+        isLoadingMore: false,
         clearErrorMessage: true,
         lastSubmissionSucceeded: false,
         clearSubmissionMessage: true,
@@ -52,23 +53,35 @@ class RequestsCubit extends Cubit<RequestsState> {
       );
       if (isClosed) return;
 
-      result.fold(
-        (failure) => emit(
-          state.copyWith(isLoading: false, errorMessage: failure.errorMessage),
-        ),
-        (RequestsPageEntity page) => emit(
-          state.copyWith(
-            page: _withRecentRequests(page),
-            isLoading: false,
-            clearErrorMessage: true,
+      if (state.selectedStatus == requestedStatus &&
+          state.selectedRequestType == requestedRequestType &&
+          _languageCode == requestedLanguage) {
+        result.fold(
+          (failure) => emit(
+            state.copyWith(
+              isLoading: false,
+              isLoadingMore: false,
+              errorMessage: failure.errorMessage,
+            ),
           ),
-        ),
-      );
-    } on Exception catch (exception) {
+          (RequestsPageEntity page) => emit(
+            state.copyWith(
+              page: _withRecentRequests(page),
+              isLoading: false,
+              isLoadingMore: false,
+              clearErrorMessage: true,
+            ),
+          ),
+        );
+      } else {
+        emit(state.copyWith(isLoading: false, isLoadingMore: false));
+      }
+    } on Object catch (exception) {
       if (!isClosed) {
         emit(
           state.copyWith(
             isLoading: false,
+            isLoadingMore: false,
             errorMessage: ServerFailure(exception.toString()).errorMessage,
           ),
         );
@@ -143,8 +156,10 @@ class RequestsCubit extends Cubit<RequestsState> {
             ),
           ),
         );
+      } else {
+        emit(state.copyWith(isLoadingMore: false));
       }
-    } on Exception catch (exception) {
+    } on Object catch (exception) {
       if (!isClosed) {
         emit(
           state.copyWith(
@@ -255,7 +270,7 @@ class RequestsCubit extends Cubit<RequestsState> {
           ),
         );
       });
-    } on Exception catch (exception) {
+    } on Object catch (exception) {
       if (!isClosed) {
         emit(state.withSubmissionFailure(ServerFailure(exception.toString())));
       }

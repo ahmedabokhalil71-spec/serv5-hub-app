@@ -8,6 +8,19 @@
   "loginTitle": "Sign in",
   "noDataFound": "No data found.",
   "somethingWentWrong": "Something went wrong.",
+  "common": {
+    "retry": "Retry",
+    "hoursShort": "{value} h"
+  },
+  "splash": {
+    "tagline": "Workforce, in one place.",
+    "version": "Employee app · Version 1.0.0"
+  },
+  "sessionCheck": {
+    "title": "Checking your session",
+    "subtitle": "We’re securely preparing your workspace.",
+    "protected": "Your session is protected."
+  },
   "errors": {
     "notFound": "Page not found",
     "pageNotFound": "The requested page could not be found.",
@@ -52,7 +65,10 @@
     "verifyStep": "Verify",
     "newPasswordStep": "New password",
     "doneStep": "Done",
-    "hide": "Hide"
+    "hide": "Hide",
+    "resetTokenLabel": "Reset token",
+    "resetTokenHint": "Enter the reset token from your email",
+    "resetTokenRequired": "Enter the reset token sent to your email."
   },
   "home": {
     "date": "Tuesday, 14 May 2024",
@@ -78,7 +94,8 @@
       "minimumDuration": "Check-out is available after completing the minimum work duration.",
       "minimumDurationWithTime": "Check-out is available at {time}.",
       "minimumDurationRemaining": "You can check out in {duration}.",
-      "availableNow": "You can check out now."
+      "availableNow": "You can check out now.",
+      "earlyCheckoutApproved": "Early check-out has been approved by Super Admin. You can check out now."
     },
     "notCheckedIn": "Not checked in",
     "scheduledStartMessage": "Your scheduled start time is 09:00 AM",
@@ -164,6 +181,10 @@
     "invalidReason": "A reason cannot contain only spaces.",
     "requestedDateRequired": "Select a date.",
     "requestedTimeRequired": "Select a requested time.",
+    "pastDateNotAllowed": "The date can't be in the past. Choose today or a later date.",
+    "pastTimeNotAllowed": "This time has already passed. Choose a later time.",
+    "timeClearedAfterDateChange": "The selected time has already passed on the new date. Choose the time again.",
+    "durationCrossesMidnight": "The permission must end by midnight. Shorten the duration or choose an earlier time.",
     "noLeaveTypes": "No daily leave types are available.",
     "requestSubmitted": "Your request was submitted.",
     "loadMore": "Load more",
@@ -193,8 +214,7 @@
       "urgent": "Urgent",
       "high": "High",
       "medium": "Medium",
-      "low": "Low",
-      "urgent": "Urgent"
+      "low": "Low"
     },
     "status": {
       "pending": "Pending",
@@ -214,7 +234,10 @@
     "assigneeIds": "Assignee employee IDs (comma separated)",
     "teamId": "Team ID (optional)",
     "invalidNumericId": "Enter a numeric ID.",
+    "invalidAssigneeIds": "Enter comma-separated positive numeric IDs.",
     "dueDate": "Due date",
+    "dueTime": "Due time",
+    "pastDueTimeNotAllowed": "Due date and time cannot be in the past.",
     "requiredField": "This field is required.",
     "createTask": "Create task",
     "createFailed": "The task could not be created. Please try again.",
@@ -255,7 +278,8 @@
       "locationServiceDisabled": "Turn on GPS/location services and try again.",
       "locationUnavailable": "The current location could not be determined. Try again where GPS reception is available.",
       "inaccurateLocation": "The location is not accurate enough. Move to an open area and try again.",
-      "deviceIdUnavailable": "A device identifier is unavailable, so attendance could not be recorded."
+      "deviceIdUnavailable": "A device identifier is unavailable, so attendance could not be recorded.",
+      "mockLocationDetected": "Mock location detected. Disable fake GPS apps and try again."
     },
     "today": "Today",
     "history": "History",
@@ -272,6 +296,18 @@
       "noMatchingEmployees": "No employees match your search.",
       "employeeListError": "The employee list could not be loaded.",
       "dateRange": "Date range",
+      "enterDatesManually": "Enter dates manually",
+      "switchToCalendar": "Choose from calendar",
+      "fromDate": "From date",
+      "toDate": "To date",
+      "dateRequired": "Enter a date.",
+      "invalidDateFormat": "Enter a valid date (dd/MM/yyyy).",
+      "dateOutOfRange": "Date is outside the allowed range.",
+      "invalidDateRange": "End date must be on or after start date.",
+      "exportPdf": "Export PDF report",
+      "exportFailed": "Could not export the report. Please try again.",
+      "reportGeneratedAt": "Generated",
+      "statusFilter": "Status",
       "delay": "Delay",
       "minutes": "min",
       "records": "Attendance records",
@@ -315,6 +351,28 @@
       "sessionExpired": "Your session expired. Please sign in again.",
       "forbidden": "You do not have permission to view absences.",
       "retry": "Retry"
+    },
+    "earlyCheckout": {
+      "requestAction": "Request early check-out",
+      "requestTitle": "Request early check-out",
+      "requestDescription": "Submit an early check-out request before completing 5 hours. Super Admin approval is required.",
+      "reasonHint": "Enter the reason for early check-out",
+      "reasonRequired": "Please enter a reason for early check-out.",
+      "submit": "Submit request",
+      "submitting": "Submitting early check-out request...",
+      "requestSubmitted": "Early check-out request submitted successfully.",
+      "requestsEntry": "Early check-out requests",
+      "requestsTitle": "Early check-out requests",
+      "emptyRequests": "No early check-out requests found.",
+      "forbidden": "Only Super Admin can manage early check-out requests.",
+      "approve": "Approve",
+      "reject": "Reject",
+      "approveTitle": "Approve early check-out",
+      "rejectTitle": "Reject early check-out",
+      "decisionReasonHint": "Decision note (optional)",
+      "approvedBanner": "Early check-out approved — you can check out now",
+      "pendingBanner": "Early check-out request is pending approval",
+      "rejectedBanner": "Early check-out request was rejected"
     },
     "present": "Present",
     "late": "Late",
@@ -411,6 +469,14 @@
     "managerValue": "Khalid Al-Salem",
     "status": "Employment Status",
     "statusValue": "Active",
+    "statusInactive": "Inactive",
+    "roles": {
+      "superAdmin": "Super Admin",
+      "hrManager": "HR Manager",
+      "admin": "Administrator",
+      "manager": "Manager",
+      "employee": "Employee"
+    },
     "joiningDate": "Joining Date",
     "fullName": "Full Name",
     "email": "Email Address",

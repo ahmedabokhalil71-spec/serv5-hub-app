@@ -41,7 +41,10 @@ class _TaskCreateSheetState extends State<TaskCreateSheet> {
   void initState() {
     super.initState();
     final DateTime now = DateTime.now();
-    _dueAt = DateTime(now.year, now.month, now.day, 16);
+    final DateTime todayAtFour = DateTime(now.year, now.month, now.day, 16);
+    _dueAt = now.isBefore(todayAtFour)
+        ? todayAtFour
+        : todayAtFour.add(const Duration(days: 1));
   }
 
   @override
@@ -119,7 +122,8 @@ class _TaskCreateSheetState extends State<TaskCreateSheet> {
                   controller: _teamIdController,
                   validator: (String? value) {
                     if (value == null || value.trim().isEmpty) return null;
-                    return int.tryParse(value.trim()) == null
+                    final int? parsed = int.tryParse(value.trim());
+                    return parsed == null || parsed <= 0
                         ? 'tasks.invalidNumericId'.tr()
                         : null;
                   },
@@ -128,10 +132,7 @@ class _TaskCreateSheetState extends State<TaskCreateSheet> {
                 _field(
                   label: 'tasks.assigneeIds'.tr(),
                   controller: _assigneeIdsController,
-                  validator: (String? value) {
-                    final List<int> ids = _parseIds(value ?? '');
-                    return ids.isEmpty ? 'tasks.requiredField'.tr() : null;
-                  },
+                  validator: _validateAssigneeIds,
                 ),
                 SizedBox(height: 12.h),
                 Row(
@@ -152,26 +153,40 @@ class _TaskCreateSheetState extends State<TaskCreateSheet> {
                         ),
                       ),
                     ),
-                    SizedBox(width: 10.w),
-                    DropdownButton<TaskPriority>(
-                      value: _priority,
-                      underline: const SizedBox.shrink(),
-                      items: TaskPriority.values
-                          .map(
-                            (TaskPriority priority) =>
-                                DropdownMenuItem<TaskPriority>(
-                                  value: priority,
-                                  child: Text(
-                                    'tasks.priority.${priority.name}'.tr(),
-                                  ),
-                                ),
-                          )
-                          .toList(),
-                      onChanged: (TaskPriority? value) {
-                        if (value != null) setState(() => _priority = value);
-                      },
+                    SizedBox(width: 8.w),
+                    OutlinedButton.icon(
+                      onPressed: _pickDueTime,
+                      icon: const Icon(Icons.access_time_rounded),
+                      label: Text(
+                        MaterialLocalizations.of(context)
+                            .formatTimeOfDay(TimeOfDay.fromDateTime(_dueAt)),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
                   ],
+                ),
+                SizedBox(height: 10.h),
+                Align(
+                  alignment: AlignmentDirectional.centerStart,
+                  child: DropdownButton<TaskPriority>(
+                    value: _priority,
+                    underline: const SizedBox.shrink(),
+                    items: TaskPriority.values
+                        .map(
+                          (TaskPriority priority) =>
+                              DropdownMenuItem<TaskPriority>(
+                                value: priority,
+                                child: Text(
+                                  'tasks.priority.${priority.name}'.tr(),
+                                ),
+                              ),
+                        )
+                        .toList(),
+                    onChanged: (TaskPriority? value) {
+                      if (value != null) setState(() => _priority = value);
+                    },
+                  ),
                 ),
                 SizedBox(height: 14.h),
                 SizedBox(
@@ -217,13 +232,15 @@ class _TaskCreateSheetState extends State<TaskCreateSheet> {
 
   Future<void> _pickDueDate() async {
     final DateTime now = DateTime.now();
+    final DateTime today = DateTime(now.year, now.month, now.day);
+    final DateTime initialDate = _dueAt.isBefore(today) ? today : _dueAt;
     final DateTime? picked = await AppPickerSheets.showDate(
       context: context,
-      firstDate: DateTime(now.year, now.month, now.day),
+      firstDate: today,
       lastDate: DateTime(now.year + 5),
-      initialDate: _dueAt,
+      initialDate: initialDate,
     );
-    if (picked != null) {
+    if (picked != null && mounted) {
       setState(() {
         _dueAt = DateTime(
           picked.year,
@@ -236,8 +253,34 @@ class _TaskCreateSheetState extends State<TaskCreateSheet> {
     }
   }
 
+  Future<void> _pickDueTime() async {
+    final TimeOfDay? picked = await AppPickerSheets.showTime(
+      context: context,
+      initialTime: TimeOfDay.fromDateTime(_dueAt),
+      title: 'tasks.dueTime'.tr(),
+    );
+    if (picked != null && mounted) {
+      setState(() {
+        _dueAt = DateTime(
+          _dueAt.year,
+          _dueAt.month,
+          _dueAt.day,
+          picked.hour,
+          picked.minute,
+        );
+      });
+    }
+  }
+
   Future<void> _submit() async {
+    if (_isSaving) return;
     if (!_formKey.currentState!.validate()) return;
+    if (_dueAt.isBefore(DateTime.now())) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text('tasks.pastDueTimeNotAllowed'.tr())),
+      );
+      return;
+    }
     setState(() => _isSaving = true);
     final bool created = await widget.onCreate(
       title: _titleController.text,
@@ -260,9 +303,26 @@ class _TaskCreateSheetState extends State<TaskCreateSheet> {
     }
   }
 
+  String? _validateAssigneeIds(String? value) {
+    final String trimmed = (value ?? '').trim();
+    if (trimmed.isEmpty) {
+      return 'tasks.requiredField'.tr();
+    }
+    final List<String> tokens = trimmed.split(',');
+    for (final String token in tokens) {
+      final int? parsed = int.tryParse(token.trim());
+      if (parsed == null || parsed <= 0) {
+        return 'tasks.invalidAssigneeIds'.tr();
+      }
+    }
+    return null;
+  }
+
   List<int> _parseIds(String value) => value
       .split(',')
       .map((String item) => int.tryParse(item.trim()))
       .whereType<int>()
+      .where((int id) => id > 0)
+      .toSet()
       .toList();
 }

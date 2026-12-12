@@ -85,16 +85,33 @@ void main() {
       sharedPreferences: preferences,
     );
     final _MemoryTokenStorage tokenStorage = _MemoryTokenStorage();
+    int cookieClearCalls = 0;
     final AuthSessionManager sessionManager = AuthSessionManager(
       tokenStorage: tokenStorage,
       prefsHelper: prefsHelper,
+      clearWebViewCookies: () async {
+        cookieClearCalls++;
+      },
     );
     await sessionManager.persistAuthenticatedSession(
       accessToken: 'current-access-token',
       refreshToken: 'current-refresh-token',
     );
 
-    final _RecordingAdapter adapter = _RecordingAdapter();
+    final _RecordingAdapter adapter = _RecordingAdapter(
+      handleRequest: (RequestOptions options) async {
+        if (options.path.endsWith('auth/logout')) {
+          return ResponseBody.fromString('', 204);
+        }
+        return ResponseBody.fromString(
+          '{"success":true}',
+          200,
+          headers: <String, List<String>>{
+            Headers.contentTypeHeader: <String>['application/json'],
+          },
+        );
+      },
+    );
     final Dio dio = Dio(BaseOptions(baseUrl: 'https://hub.example/api/v1/'))
       ..httpClientAdapter = adapter;
     final ApiService apiService = await ApiService.create(
@@ -114,9 +131,13 @@ void main() {
       adapter.requests.single.headers['Authorization'],
       'Bearer current-access-token',
     );
+    expect(adapter.requests.single.data, <String, dynamic>{
+      'refresh_token': 'current-refresh-token',
+    });
 
     final int previousEpoch = sessionManager.sessionEpoch;
     await sessionManager.clearSession();
+    expect(cookieClearCalls, 1);
     final bool refreshed = await sessionManager.updateRefreshedTokens(
       expectedEpoch: previousEpoch,
       accessToken: 'stale-access-token',

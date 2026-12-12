@@ -22,13 +22,15 @@ class TaskDetailsView extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocProvider<TaskDetailsCubit>(
       create: (_) => getIt<TaskDetailsCubit>()..loadTask(taskId),
-      child: const _TaskDetailsContent(),
+      child: _TaskDetailsContent(taskId: taskId),
     );
   }
 }
 
 class _TaskDetailsContent extends StatelessWidget {
-  const _TaskDetailsContent();
+  const _TaskDetailsContent({required this.taskId});
+
+  final String taskId;
 
   @override
   Widget build(BuildContext context) {
@@ -67,8 +69,16 @@ class _TaskDetailsContent extends StatelessWidget {
                         textAlign: TextAlign.center,
                         style: FontStyles.body(context),
                       ),
+                      if (state.errorMessage != null) ...<Widget>[
+                        SizedBox(height: 12.h),
+                        TextButton(
+                          onPressed: () =>
+                              context.read<TaskDetailsCubit>().loadTask(taskId),
+                          child: Text('tasks.tryAgain'.tr()),
+                        ),
+                      ],
                       TextButton(
-                        onPressed: context.pop,
+                        onPressed: () => context.pop(state.hasChanged),
                         child: Text('tasks.back'.tr()),
                       ),
                     ],
@@ -84,7 +94,10 @@ class _TaskDetailsContent extends StatelessWidget {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
-                  _DetailsHeader(title: task.title),
+                  _DetailsHeader(
+                    title: task.title,
+                    onBack: () => context.pop(state.hasChanged),
+                  ),
                   SizedBox(height: 24.h),
                   _TaskSummary(task: task),
                   SizedBox(height: 12.h),
@@ -155,9 +168,10 @@ class _TaskDetailsContent extends StatelessWidget {
 }
 
 class _DetailsHeader extends StatelessWidget {
-  const _DetailsHeader({required this.title});
+  const _DetailsHeader({required this.title, required this.onBack});
 
   final String title;
+  final VoidCallback onBack;
 
   @override
   Widget build(BuildContext context) {
@@ -165,6 +179,24 @@ class _DetailsHeader extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
+        SizedBox(
+          width: 42.r,
+          height: 42.r,
+          child: IconButton(
+            onPressed: onBack,
+            tooltip: 'tasks.back'.tr(),
+            style: IconButton.styleFrom(
+              backgroundColor: colors.surface,
+              foregroundColor: colors.onBackground,
+              side: BorderSide(color: colors.border),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(15.r),
+              ),
+            ),
+            icon: Icon(Icons.arrow_back_ios_new_rounded, size: 18.r),
+          ),
+        ),
+        SizedBox(width: 12.w),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -190,27 +222,6 @@ class _DetailsHeader extends StatelessWidget {
                 ),
               ),
             ],
-          ),
-        ),
-        SizedBox(width: 12.w),
-        SizedBox(
-          width: 42.r,
-          height: 42.r,
-          child: IconButton(
-            onPressed: context.pop,
-            tooltip: 'tasks.back'.tr(),
-            style: IconButton.styleFrom(
-              backgroundColor: colors.surface,
-              foregroundColor: colors.onBackground,
-              side: BorderSide(color: colors.border),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(15.r),
-              ),
-            ),
-            icon: IconTheme(
-              data: IconThemeData(size: 16.r),
-              child: const BackButtonIcon(),
-            ),
           ),
         ),
       ],
@@ -277,6 +288,14 @@ class _TaskInformation extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final List<(String, String)> rows = <(String, String)>[
+      ('tasks.dueDate'.tr(), formatTaskDueDateTime(context, task.dueAt)),
+      if (task.assignedBy.trim().isNotEmpty)
+        ('tasks.assignedBy'.tr(), task.assignedBy.trim()),
+      if (task.assignedTo != null && task.assignedTo!.trim().isNotEmpty)
+        ('tasks.assignedToLabel'.tr(), task.assignedTo!.trim()),
+      if (task.team.trim().isNotEmpty) ('tasks.team'.tr(), task.team.trim()),
+    ];
     return Container(
       padding: EdgeInsets.symmetric(horizontal: 14.w),
       decoration: BoxDecoration(
@@ -286,24 +305,12 @@ class _TaskInformation extends StatelessWidget {
       ),
       child: Column(
         children: <Widget>[
-          _InformationRow(
-            label: 'tasks.dueDate'.tr(),
-            value: formatTaskDueDateTime(context, task.dueAt),
-          ),
-          _InformationRow(
-            label: 'tasks.assignedBy'.tr(),
-            value: task.assignedBy,
-          ),
-          if (task.assignedTo != null && task.assignedTo!.isNotEmpty)
+          for (int index = 0; index < rows.length; index++)
             _InformationRow(
-              label: 'tasks.assignedToLabel'.tr(),
-              value: task.assignedTo!,
+              label: rows[index].$1,
+              value: rows[index].$2,
+              last: index == rows.length - 1,
             ),
-          _InformationRow(
-            label: 'tasks.team'.tr(),
-            value: task.team,
-            last: true,
-          ),
         ],
       ),
     );
@@ -385,9 +392,11 @@ class _TaskActivity extends StatelessWidget {
                   : null,
             ),
           _ActivityRow(
-            title: 'tasks.createdBy'.tr(
-              namedArgs: <String, String>{'name': task.assignedBy},
-            ),
+            title: task.assignedBy.trim().isEmpty
+                ? 'tasks.created'.tr()
+                : 'tasks.createdBy'.tr(
+                    namedArgs: <String, String>{'name': task.assignedBy.trim()},
+                  ),
             subtitle: formatTaskActivityDate(context, task.createdAt),
             badge: 'tasks.created'.tr(),
             last: completedAt == null,

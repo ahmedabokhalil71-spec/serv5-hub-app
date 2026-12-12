@@ -54,7 +54,9 @@ class RequestsList extends StatelessWidget {
     final bool isArabic = context.locale.languageCode == 'ar';
     return Column(
       children: <Widget>[
-        ...requests.map((RequestEntity request) {
+        ...requests.asMap().entries.map((MapEntry<int, RequestEntity> entry) {
+          final int index = entry.key;
+          final RequestEntity request = entry.value;
           final String title = _localized(
             isArabic ? request.titleAr : request.titleEn,
             isArabic ? request.typeNameAr : request.typeNameEn,
@@ -110,8 +112,11 @@ class RequestsList extends StatelessWidget {
             if (submitted.isNotEmpty) submitted,
           ];
 
+          final String itemKey =
+              request.uuid ??
+              (request.id != null ? '${request.id}' : 'idx_$index');
           return Padding(
-            key: ValueKey<String>(request.uuid ?? '${request.id}'),
+            key: ValueKey<String>(itemKey),
             padding: EdgeInsets.only(bottom: 12.h),
             child: Container(
               width: double.infinity,

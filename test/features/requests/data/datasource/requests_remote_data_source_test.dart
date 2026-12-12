@@ -143,6 +143,7 @@ void main() {
         'reason': 'ظرف عائلي طارئ',
       });
       expect(sentRequests[1].data, <String, dynamic>{
+        'request_type': 'permission',
         'date': '2026-05-25',
         'requested_time': '11:30',
         'duration': 2,

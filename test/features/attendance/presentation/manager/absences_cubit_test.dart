@@ -77,27 +77,30 @@ void main() {
     expect(cubit.state.totalAbsences, 1);
   });
 
-  test('401 invalidates session and exposes unauthorized state', () async {
-    final _RecordingRepository repository = _RecordingRepository()
-      ..failures.add(
-        const UnauthorizedFailure(
-          'Please login to continue.',
-          errorCode: 'unauthenticated',
-        ),
+  test(
+    '401 exposes unauthorized state without destroying local session',
+    () async {
+      final _RecordingRepository repository = _RecordingRepository()
+        ..failures.add(
+          const UnauthorizedFailure(
+            'Please login to continue.',
+            errorCode: 'unauthenticated',
+          ),
+        );
+      final AbsencesCubit cubit = AbsencesCubit(
+        getAbsencesUseCase: GetAbsencesUseCase(repository),
+        sessionManager: session,
+        now: () => DateTime(2026, 11, 19),
       );
-    final AbsencesCubit cubit = AbsencesCubit(
-      getAbsencesUseCase: GetAbsencesUseCase(repository),
-      sessionManager: session,
-      now: () => DateTime(2026, 11, 19),
-    );
-    addTearDown(cubit.close);
+      addTearDown(cubit.close);
 
-    await cubit.load(languageCode: 'en');
+      await cubit.load(languageCode: 'en');
 
-    expect(cubit.state.isUnauthorized, isTrue);
-    expect(session.isAuthenticated, isFalse);
-    expect(session.sessionExpired, isTrue);
-  });
+      expect(cubit.state.isUnauthorized, isTrue);
+      expect(session.isAuthenticated, isTrue);
+      expect(session.sessionExpired, isFalse);
+    },
+  );
 
   test('403 is exposed as forbidden without clearing session', () async {
     final _RecordingRepository repository = _RecordingRepository()

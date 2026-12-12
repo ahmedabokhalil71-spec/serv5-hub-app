@@ -4,6 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:serv5_hub/core/network/tocken_storage_service.dart';
 import 'package:serv5_hub/core/utils/constants/storage_keys.dart';
 import 'package:serv5_hub/core/utils/shared_prefrences_helper.dart';
+import 'package:serv5_hub/features/legacy_website/presentation/manager/legacy_website_cubit.dart';
+import 'package:serv5_hub/features/notifications/presentation/manager/notification_store.dart';
+import 'package:webview_flutter/webview_flutter.dart';
 
 /// Centralized Authentication Session Manager.
 ///
@@ -20,6 +23,7 @@ import 'package:serv5_hub/core/utils/shared_prefrences_helper.dart';
 class AuthSessionManager extends ChangeNotifier {
   final TokenStorageService _tokenStorage;
   final SharedPrefsHelper _prefsHelper;
+  final Future<void> Function()? _clearWebViewCookies;
 
   bool _isInitialized = false;
   Future<bool>? _initializationFuture;
@@ -36,12 +40,21 @@ class AuthSessionManager extends ChangeNotifier {
   /// that started before a logout occurred.
   int _sessionEpoch = 0;
 
-  AuthSessionManager._(this._tokenStorage, this._prefsHelper);
+  AuthSessionManager._(
+    this._tokenStorage,
+    this._prefsHelper, {
+    this._clearWebViewCookies,
+  });
 
   factory AuthSessionManager({
     required TokenStorageService tokenStorage,
     required SharedPrefsHelper prefsHelper,
-  }) => AuthSessionManager._(tokenStorage, prefsHelper);
+    Future<void> Function()? clearWebViewCookies,
+  }) => AuthSessionManager._(
+    tokenStorage,
+    prefsHelper,
+    clearWebViewCookies: clearWebViewCookies,
+  );
 
   bool get isInitialized => _isInitialized;
   bool get isAuthenticated => _isAuthenticated;
@@ -50,8 +63,45 @@ class AuthSessionManager extends ChangeNotifier {
   bool get isRefreshing => _isRefreshing;
   String? get accessToken => _accessToken;
   String? get userRole => _userRole;
+  bool get isAdmin => isAdminRole(_userRole);
+  bool get isSuperAdmin => isSuperAdminRole(_userRole);
   Map<String, dynamic>? get cachedUserJson => _cachedUserJson;
   int get sessionEpoch => _sessionEpoch;
+
+  static bool isAdminRole(String? role) {
+    final String? normalized = role?.trim().toLowerCase();
+    return normalized == 'admin' || normalized == 'super_admin';
+  }
+
+  static bool isSuperAdminRole(String? role) =>
+      role?.trim().toLowerCase() == 'super_admin';
+
+  /// Evaluates a boolean permission flag from the cached user payload while
+  /// rejecting unauthenticated initialized sessions.
+  bool hasPermission(String permissionKey) {
+    if (_isInitialized && !_isAuthenticated) return false;
+    final Map<String, dynamic>? root = _cachedUserJson;
+    if (root == null) return false;
+    final Map<String, dynamic>? dataMap = root['data'] is Map
+        ? Map<String, dynamic>.from(root['data'] as Map)
+        : null;
+    final Map<String, dynamic>? userMap = dataMap?['user'] is Map
+        ? Map<String, dynamic>.from(dataMap!['user'] as Map)
+        : (root['user'] is Map
+              ? Map<String, dynamic>.from(root['user'] as Map)
+              : null);
+    for (final Map<String, dynamic>? candidate in <Map<String, dynamic>?>[
+      root,
+      dataMap,
+      userMap,
+    ]) {
+      final dynamic perms = candidate?['permissions'];
+      if (perms is Map && perms[permissionKey] == true) {
+        return true;
+      }
+    }
+    return false;
+  }
 
   /// Whether the user explicitly chose to continue as a guest and has not
   /// left that mode yet.
@@ -101,27 +151,36 @@ class AuthSessionManager extends ChangeNotifier {
   /// Extracts the effective role from a backend user JSON map.
   static String? extractRoleFromUserJson(Map<String, dynamic>? userJson) {
     if (userJson == null) return null;
-    final Map<String, dynamic> source = userJson['data'] is Map<String, dynamic>
-        ? userJson['data'] as Map<String, dynamic>
-        : (userJson['user'] is Map<String, dynamic>
-              ? userJson['user'] as Map<String, dynamic>
-              : userJson);
+    final Map<String, dynamic>? dataMap = userJson['data'] is Map
+        ? Map<String, dynamic>.from(userJson['data'] as Map)
+        : null;
+    final Map<String, dynamic>? nestedUser = dataMap?['user'] is Map
+        ? Map<String, dynamic>.from(dataMap!['user'] as Map)
+        : (userJson['user'] is Map
+              ? Map<String, dynamic>.from(userJson['user'] as Map)
+              : null);
 
-    final String? directRole = source['role']?.toString().trim();
-    if (directRole != null && directRole.isNotEmpty) {
-      return directRole.toLowerCase();
-    }
+    final List<Map<String, dynamic>> candidates = <Map<String, dynamic>>[
+      ?dataMap,
+      userJson,
+      ?nestedUser,
+    ];
 
-    final dynamic rawRoles = source['roles'];
-    if (rawRoles is List && rawRoles.isNotEmpty) {
-      final firstRole = rawRoles.first?.toString().trim();
-      if (firstRole != null && firstRole.isNotEmpty) {
-        return firstRole.toLowerCase();
+    for (final Map<String, dynamic> source in candidates) {
+      final String? directRole = source['role']?.toString().trim();
+      if (directRole != null && directRole.isNotEmpty) {
+        return directRole.toLowerCase();
       }
+      final dynamic rawRoles = source['roles'];
+      if (rawRoles is List && rawRoles.isNotEmpty) {
+        final firstRole = rawRoles.first?.toString().trim();
+        if (firstRole != null && firstRole.isNotEmpty) {
+          return firstRole.toLowerCase();
+        }
+      }
+      final String? type = source['type']?.toString().trim().toLowerCase();
+      if (type != null && type.isNotEmpty) return type;
     }
-
-    final String? type = source['type']?.toString().trim().toLowerCase();
-    if (type != null && type.isNotEmpty) return type;
     return null;
   }
 
@@ -255,7 +314,22 @@ class AuthSessionManager extends ChangeNotifier {
 
     if (userJson != null) {
       final String? previousRole = _userRole;
-      _cachedUserJson = Map<String, dynamic>.from(userJson);
+      final Map<String, dynamic> incoming = Map<String, dynamic>.from(userJson);
+      if (_cachedUserJson != null &&
+          !incoming.containsKey('profile') &&
+          !incoming.containsKey('data')) {
+        _cachedUserJson = <String, dynamic>{
+          ..._cachedUserJson!,
+          ...incoming,
+          if (_cachedUserJson!['user'] is Map && !incoming.containsKey('user'))
+            'user': <String, dynamic>{
+              ...Map<String, dynamic>.from(_cachedUserJson!['user'] as Map),
+              ...incoming,
+            },
+        };
+      } else {
+        _cachedUserJson = incoming;
+      }
       await _prefsHelper.saveUserJson(jsonEncode(_cachedUserJson));
       final String? refreshedRole = extractRoleFromUserJson(_cachedUserJson);
       if (refreshedRole != null && refreshedRole.isNotEmpty) {
@@ -275,14 +349,28 @@ class AuthSessionManager extends ChangeNotifier {
   /// Only notifies listeners when [notify] is `true` or when the user's role
   /// actually changes, preventing profile-cache writes from re-triggering
   /// session listeners in an infinite loop.
-  Future<void> updateCachedUser({
+  Future<bool> updateCachedUser({
     required Map<String, dynamic> userJson,
     String? userRole,
     bool notify = false,
+    int? expectedEpoch,
   }) async {
+    if ((expectedEpoch != null && expectedEpoch != _sessionEpoch) ||
+        (_isInitialized && !_isAuthenticated)) {
+      return false;
+    }
+    final int epochBeforeWrite = _sessionEpoch;
     final String? previousRole = _userRole;
-    _cachedUserJson = Map<String, dynamic>.from(userJson);
-    await _prefsHelper.saveUserJson(jsonEncode(_cachedUserJson));
+    final Map<String, dynamic> nextUserJson = Map<String, dynamic>.from(
+      userJson,
+    );
+    await _prefsHelper.saveUserJson(jsonEncode(nextUserJson));
+    if (epochBeforeWrite != _sessionEpoch ||
+        (_isInitialized && !_isAuthenticated)) {
+      await _prefsHelper.remove(StorageKeys.cachedUser);
+      return false;
+    }
+    _cachedUserJson = nextUserJson;
     final String? resolvedRole =
         (userRole != null && userRole.trim().isNotEmpty)
         ? userRole.trim().toLowerCase()
@@ -294,6 +382,7 @@ class AuthSessionManager extends ChangeNotifier {
     if (notify || _userRole != previousRole) {
       notifyListeners();
     }
+    return true;
   }
 
   /// Clears all authentication tokens, cached user data, and login state flags.
@@ -320,6 +409,9 @@ class AuthSessionManager extends ChangeNotifier {
     }
 
     await attemptCleanup(_tokenStorage.clearTokens);
+    await attemptCleanup(_clearCookiesSafely);
+    await attemptCleanup(LegacyWebsiteCubit.clearWebStorageAndCache);
+    NotificationStore.reset();
     await attemptCleanup(
       () => _prefsHelper.setBool(StorageKeys.isLoggedIn, false),
     );
@@ -332,6 +424,18 @@ class AuthSessionManager extends ChangeNotifier {
 
     if (firstError != null) {
       Error.throwWithStackTrace(firstError!, firstStackTrace!);
+    }
+  }
+
+  Future<void> _clearCookiesSafely() async {
+    if (_clearWebViewCookies != null) {
+      await _clearWebViewCookies();
+      return;
+    }
+    try {
+      await WebViewCookieManager().clearCookies();
+    } catch (_) {
+      // Ignore in environments without a platform WebView implementation (e.g. unit tests).
     }
   }
 

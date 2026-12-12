@@ -1,22 +1,33 @@
-import 'package:easy_localization/easy_localization.dart';
+import 'dart:typed_data';
+
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
 import 'package:go_router/go_router.dart';
+import 'package:printing/printing.dart';
 
-import '../../../../core/di/service_locator.dart';
-import '../../../../core/network/auth_session_manager.dart';
+import '../../../../core/navigation/app_routes.dart';
 import '../../../../core/theming/app_colors_extension.dart';
 import '../../../../core/theming/font_styles.dart';
+import '../../../../core/widgets/pickers/app_picker_sheets.dart';
 import '../../domain/entities/attendance_overview_entity.dart';
 import '../manager/attendance_overview_cubit.dart';
 import '../manager/attendance_overview_state.dart';
+import '../utils/attendance_overview_pdf_generator.dart';
 import 'widgets/attendance_employee_picker.dart';
 import 'widgets/attendance_overview_summary_card.dart';
 import 'widgets/attendance_overview_record_card.dart';
 
 class AttendanceOverviewView extends StatefulWidget {
-  const AttendanceOverviewView({super.key});
+  const AttendanceOverviewView({super.key, this.onSharePdf});
+
+  /// Optional override for sharing/saving generated PDF bytes (used in tests).
+  final Future<bool> Function({
+    required Uint8List bytes,
+    required String filename,
+  })?
+  onSharePdf;
 
   @override
   State<AttendanceOverviewView> createState() => _AttendanceOverviewViewState();
@@ -33,18 +44,17 @@ class _AttendanceOverviewViewState extends State<AttendanceOverviewView> {
     'permission',
   ];
 
+  bool _isExporting = false;
+
   @override
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final AuthSessionManager? session =
-          getIt.isRegistered<AuthSessionManager>()
-          ? getIt<AuthSessionManager>()
-          : null;
-      if (session?.isAuthenticated != true ||
-          session?.userRole != 'super_admin') {
-        context.go('/home');
+      final AttendanceOverviewCubit cubit = context
+          .read<AttendanceOverviewCubit>();
+      if (!cubit.hasAdminAccess) {
+        context.go(AppRoutes.home);
         return;
       }
       _load();
@@ -63,9 +73,40 @@ class _AttendanceOverviewViewState extends State<AttendanceOverviewView> {
             title: Text('attendance.overview.title'.tr()),
             leading: IconButton(
               tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              onPressed: () => context.pop(),
-              icon: const BackButtonIcon(),
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go(AppRoutes.home);
+                }
+              },
+              icon: const Icon(Icons.arrow_back_ios_new_rounded),
             ),
+            actions: <Widget>[
+              if (_isExporting)
+                Padding(
+                  padding: EdgeInsetsDirectional.only(end: 16.w),
+                  child: Center(
+                    child: SizedBox(
+                      width: 20.r,
+                      height: 20.r,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: context.colors.primary,
+                      ),
+                    ),
+                  ),
+                )
+              else
+                IconButton(
+                  key: const ValueKey<String>('attendance-overview-export-pdf'),
+                  tooltip: 'attendance.overview.exportPdf'.tr(),
+                  onPressed: state.isLoading
+                      ? null
+                      : () => _exportPdf(state, cubit),
+                  icon: const Icon(Icons.picture_as_pdf_outlined),
+                ),
+            ],
           ),
           body: SafeArea(
             child: RefreshIndicator(
@@ -221,10 +262,14 @@ class _AttendanceOverviewViewState extends State<AttendanceOverviewView> {
   ) {
     final DateTime? from = DateTime.tryParse(state.fromDate);
     final DateTime? to = DateTime.tryParse(state.toDate);
+    final DateFormat formatter = DateFormat.yMMMd(context.locale.toString());
     final String rangeLabel = from == null || to == null
-        ? '${state.fromDate} — ${state.toDate}'
-        : '${DateFormat.yMMMd(context.locale.toString()).format(from)}'
-              ' — ${DateFormat.yMMMd(context.locale.toString()).format(to)}';
+        ? (state.fromDate == state.toDate
+              ? state.fromDate
+              : '${state.fromDate} — ${state.toDate}')
+        : DateUtils.isSameDay(from, to)
+        ? formatter.format(from)
+        : '${formatter.format(from)} — ${formatter.format(to)}';
 
     return OutlinedButton(
       key: const ValueKey<String>('attendance-overview-date-range'),
@@ -421,6 +466,7 @@ class _AttendanceOverviewViewState extends State<AttendanceOverviewView> {
     final int currentPage = state.data?.pagination.currentPage ?? state.page;
     if (lastPage == null || lastPage <= 1) return const SizedBox.shrink();
 
+    final bool isRtl = Directionality.of(context) == TextDirection.rtl;
     return Padding(
       padding: EdgeInsets.fromLTRB(12.w, 2.h, 12.w, 12.h),
       child: Row(
@@ -433,7 +479,9 @@ class _AttendanceOverviewViewState extends State<AttendanceOverviewView> {
                     page: currentPage - 1,
                   )
                 : null,
-            icon: const Icon(Icons.chevron_left_rounded),
+            icon: Icon(
+              isRtl ? Icons.chevron_right_rounded : Icons.chevron_left_rounded,
+            ),
             label: Text('attendance.overview.previous'.tr()),
           ),
           Text(
@@ -447,7 +495,9 @@ class _AttendanceOverviewViewState extends State<AttendanceOverviewView> {
                     page: currentPage + 1,
                   )
                 : null,
-            icon: const Icon(Icons.chevron_right_rounded),
+            icon: Icon(
+              isRtl ? Icons.chevron_left_rounded : Icons.chevron_right_rounded,
+            ),
             label: Text('attendance.overview.next'.tr()),
           ),
         ],
@@ -459,19 +509,88 @@ class _AttendanceOverviewViewState extends State<AttendanceOverviewView> {
     languageCode: context.locale.languageCode,
   );
 
+  Future<void> _exportPdf(
+    AttendanceOverviewState state,
+    AttendanceOverviewCubit cubit,
+  ) async {
+    if (_isExporting) return;
+    final String languageCode = context.locale.languageCode;
+    final AttendanceOverviewEmployeeEntity? selectedEmployee =
+        state.selectedEmployee ??
+        _findEmployee(state.employees, state.employeeId) ??
+        _findEmployee(
+          state.data?.records
+                  .map(
+                    (AttendanceOverviewRecordEntity record) => record.employee,
+                  )
+                  .toList(growable: false) ??
+              const <AttendanceOverviewEmployeeEntity>[],
+          state.employeeId,
+        );
+
+    setState(() => _isExporting = true);
+    try {
+      final result = await cubit.fetchAllRecordsForExport(
+        languageCode: languageCode,
+      );
+      if (!mounted) return;
+
+      if (result.isLeft()) {
+        final String message = result.swap().fold(
+          (_) => 'attendance.overview.exportFailed'.tr(),
+          (failure) => failure.errorMessage,
+        );
+        ScaffoldMessenger.maybeOf(context)
+            ?.showSnackBar(SnackBar(content: Text(message)));
+        return;
+      }
+
+      final AttendanceOverviewEntity reportData = result.getOrElse(
+        () => throw StateError('Expected attendance overview data.'),
+      );
+      final Uint8List bytes = await AttendanceOverviewPdfGenerator.generate(
+        data: reportData,
+        fromDate: state.fromDate,
+        toDate: state.toDate,
+        statusKey: state.status,
+        languageCode: languageCode,
+        selectedEmployee: selectedEmployee,
+      );
+      final String filename = AttendanceOverviewPdfGenerator.buildFileName(
+        fromDate: state.fromDate,
+        toDate: state.toDate,
+        employee: selectedEmployee,
+      );
+
+      final share =
+          widget.onSharePdf ??
+          ({required Uint8List bytes, required String filename}) =>
+              Printing.sharePdf(bytes: bytes, filename: filename);
+      await share(bytes: bytes, filename: filename);
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        SnackBar(content: Text('attendance.overview.exportFailed'.tr())),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isExporting = false);
+      }
+    }
+  }
+
   Future<void> _pickRange(
     AttendanceOverviewState state,
     AttendanceOverviewCubit cubit,
   ) async {
-    final DateTime now = DateTime.now();
-    final DateTime start =
-        DateTime.tryParse(state.fromDate) ?? DateTime(now.year, now.month, 1);
-    final DateTime end = DateTime.tryParse(state.toDate) ?? now;
-    final DateTimeRange? range = await showDateRangePicker(
+    final DateTime today = DateUtils.dateOnly(DateTime.now());
+    final DateTime start = DateTime.tryParse(state.fromDate) ?? today;
+    final DateTime end = DateTime.tryParse(state.toDate) ?? today;
+    final DateTimeRange? range = await AppPickerSheets.showDateRange(
       context: context,
       locale: context.locale,
-      firstDate: DateTime(now.year - 2),
-      lastDate: DateTime(now.year + 1),
+      firstDate: DateTime(today.year - 2),
+      lastDate: DateTime(today.year + 1),
       initialDateRange: DateTimeRange(
         start: start.isAfter(end) ? end : start,
         end: end.isBefore(start) ? start : end,

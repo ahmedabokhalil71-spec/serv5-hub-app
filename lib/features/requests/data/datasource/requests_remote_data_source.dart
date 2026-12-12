@@ -88,6 +88,7 @@ class RequestsRemoteDataSourceImpl implements RequestsRemoteDataSource {
     required String languageCode,
   }) {
     return _createRequest(<String, dynamic>{
+      'request_type': 'permission',
       'date': request.date,
       'requested_time': request.requestedTime,
       'duration': request.duration,

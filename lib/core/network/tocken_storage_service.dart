@@ -11,12 +11,14 @@ class TokenStorageService {
   String? _cachedAccessExpiresAt;
   String? _cachedRefreshExpiresAt;
   String? _cachedVisitorToken;
+  String? _cachedDeviceId;
 
   static const String _accessTokenKey = 'auth_token';
   static const String _refreshTokenKey = 'auth_refresh_token';
   static const String _accessExpiresAtKey = 'auth_access_expires_at';
   static const String _refreshExpiresAtKey = 'auth_refresh_expires_at';
   static const String _visitorTokenKey = 'auth_visitor_token';
+  static const String _deviceIdKey = 'installation_device_id';
 
   /// Parses an expiry timestamp string from the backend into a UTC [DateTime].
   ///
@@ -30,8 +32,7 @@ class TokenStorageService {
     final String trimmed = raw.trim();
     if (trimmed.isEmpty) return null;
 
-    final String normalizedIso =
-        trimmed.contains(' ') && !trimmed.contains('T')
+    final String normalizedIso = trimmed.contains(' ') && !trimmed.contains('T')
         ? trimmed.replaceFirst(' ', 'T')
         : trimmed;
 
@@ -65,7 +66,8 @@ class TokenStorageService {
     return null;
   }
 
-  AndroidOptions _getAndroidOptions() => const AndroidOptions();
+  AndroidOptions _getAndroidOptions() =>
+      const AndroidOptions(resetOnError: true);
 
   IOSOptions _getIOSOptions() =>
       const IOSOptions(accessibility: KeychainAccessibility.first_unlock);
@@ -110,8 +112,8 @@ class TokenStorageService {
       await deleteToken();
       return;
     }
-    _cachedAccessToken = trimmed;
     await _write(_accessTokenKey, trimmed);
+    _cachedAccessToken = trimmed;
   }
 
   Future<String?> getToken() async {
@@ -143,8 +145,8 @@ class TokenStorageService {
       await deleteRefreshToken();
       return;
     }
-    _cachedRefreshToken = trimmed;
     await _write(_refreshTokenKey, trimmed);
+    _cachedRefreshToken = trimmed;
   }
 
   Future<String?> getRefreshToken() async {
@@ -177,20 +179,28 @@ class TokenStorageService {
     await saveToken(accessToken);
     if (refreshToken != null && refreshToken.trim().isNotEmpty) {
       await saveRefreshToken(refreshToken);
+    } else {
+      await deleteRefreshToken();
     }
     if (accessExpiresAt != null && accessExpiresAt.trim().isNotEmpty) {
       final String normalized =
           parseBackendUtc(accessExpiresAt)?.toIso8601String() ??
           accessExpiresAt.trim();
+      await _write(_accessExpiresAtKey, normalized);
       _cachedAccessExpiresAt = normalized;
-      await _write(_accessExpiresAtKey, _cachedAccessExpiresAt!);
+    } else {
+      _cachedAccessExpiresAt = null;
+      await _delete(_accessExpiresAtKey);
     }
     if (refreshExpiresAt != null && refreshExpiresAt.trim().isNotEmpty) {
       final String normalized =
           parseBackendUtc(refreshExpiresAt)?.toIso8601String() ??
           refreshExpiresAt.trim();
+      await _write(_refreshExpiresAtKey, normalized);
       _cachedRefreshExpiresAt = normalized;
-      await _write(_refreshExpiresAtKey, _cachedRefreshExpiresAt!);
+    } else if (refreshToken != null && refreshToken.trim().isNotEmpty) {
+      _cachedRefreshExpiresAt = null;
+      await _delete(_refreshExpiresAtKey);
     }
   }
 
@@ -255,6 +265,26 @@ class TokenStorageService {
     return stored;
   }
 
+  Future<String?> getDeviceId() async {
+    if (_cachedDeviceId != null && _cachedDeviceId!.isNotEmpty) {
+      return _cachedDeviceId;
+    }
+    final String? stored = await _read(_deviceIdKey);
+    _cachedDeviceId = stored;
+    return stored;
+  }
+
+  Future<void> saveDeviceId(String deviceId) async {
+    final String trimmed = deviceId.trim();
+    if (trimmed.isEmpty) return;
+    _cachedDeviceId = trimmed;
+    try {
+      await _write(_deviceIdKey, trimmed);
+    } catch (_) {
+      // Ignore in test environments without a platform secure-storage channel.
+    }
+  }
+
   Future<void> clearTokens() async {
     _cachedAccessToken = null;
     _cachedRefreshToken = null;
@@ -271,12 +301,20 @@ class TokenStorageService {
   Future<bool> hasValidSessionCredentials() async {
     final accessToken = await getAccessToken();
     final refreshToken = await getRefreshToken();
-    if ((accessToken == null || accessToken.isEmpty) &&
-        (refreshToken == null || refreshToken.isEmpty)) {
+    final bool hasAccess = accessToken != null && accessToken.isNotEmpty;
+    final bool hasRefresh = refreshToken != null && refreshToken.isNotEmpty;
+    if (!hasAccess && !hasRefresh) {
       return false;
     }
 
-    if (await isRefreshTokenExpired()) {
+    if (hasRefresh) {
+      if (await isRefreshTokenExpired()) {
+        return false;
+      }
+      return true;
+    }
+
+    if (await isAccessTokenExpired(clockSkew: Duration.zero)) {
       return false;
     }
 

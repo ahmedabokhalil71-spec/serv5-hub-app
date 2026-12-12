@@ -77,7 +77,11 @@ class AttendanceOverviewSummaryCard extends StatelessWidget {
             SizedBox(height: 10.h),
             _SummaryPill(
               label: 'attendance.overview.workHours'.tr(),
-              value: '${workHours.toStringAsFixed(2)} h',
+              value: 'common.hoursShort'.tr(
+                namedArgs: <String, String>{
+                  'value': workHours.toStringAsFixed(2),
+                },
+              ),
               icon: Icons.schedule_rounded,
             ),
           ],
@@ -90,10 +94,20 @@ class AttendanceOverviewSummaryCard extends StatelessWidget {
     BuildContext context,
     AttendanceOverviewSummaryEntity summary,
   ) {
-    final int? minutes = summary.totalDelayMinutes;
-    if (minutes == null) return '—';
+    final String? localizedDetails = summary.delayDetails?.localized(
+      context.locale.languageCode,
+    );
+    if (localizedDetails != null && localizedDetails.isNotEmpty) {
+      return localizedDetails;
+    }
+    final String? delayFormatted = summary.delayFormatted?.trim();
+    if (delayFormatted != null && delayFormatted.isNotEmpty) {
+      return delayFormatted;
+    }
     final String? formatted = summary.formattedDelayTime?.trim();
     if (formatted != null && formatted.isNotEmpty) return formatted;
+    final int? minutes = summary.totalDelayMinutes;
+    if (minutes == null) return '—';
     return '$minutes ${'attendance.overview.minutes'.tr()}';
   }
 }

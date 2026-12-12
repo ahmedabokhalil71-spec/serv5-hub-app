@@ -54,17 +54,19 @@ void main() {
     expect(tester.widget<ElevatedButton>(checkoutButton).onPressed, isNotNull);
     await tester.tap(checkoutButton);
     await _pumpHome(tester);
+    expect(find.byType(AlertDialog), findsOneWidget);
     expect(
       find.descendant(
-        of: find.byType(SnackBar),
+        of: find.byType(AlertDialog),
         matching: find.text('You can check out in 2h 30m.'),
       ),
       findsOneWidget,
     );
-    expect(find.byType(AlertDialog), findsNothing);
+    expect(find.text('Request early check-out'), findsOneWidget);
     expect(repository.checkOutCalls, 0);
 
-    await tester.pump(const Duration(seconds: 5));
+    await tester.tap(find.text('Close'));
+    await _pumpHome(tester);
     repository.canCheckOut = true;
     await checkInCubit.loadTodayAttendance();
     await _pumpHome(tester);

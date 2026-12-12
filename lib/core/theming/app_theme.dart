@@ -93,6 +93,11 @@ abstract class AppTheme {
 
       extensions: <ThemeExtension<dynamic>>[colors],
 
+      actionIconTheme: ActionIconThemeData(
+        backButtonIconBuilder: (BuildContext context) =>
+            const Icon(Icons.arrow_back_ios_new_rounded),
+      ),
+
       appBarTheme: AppBarTheme(
         backgroundColor: Colors.transparent,
         foregroundColor: colors.onBackground,
@@ -100,6 +105,7 @@ abstract class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: systemOverlayStyle(colors),
         iconTheme: IconThemeData(color: colors.onBackground),
         titleTextStyle: TextStyle(
           color: colors.onBackground,

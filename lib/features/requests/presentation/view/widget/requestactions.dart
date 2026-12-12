@@ -21,7 +21,9 @@ class _RequestActionsState extends State<RequestActions> {
   int? _selectedIndex;
 
   Future<void> _openRequest(int index) async {
+    if (_selectedIndex != null) return;
     final RequestsCubit cubit = context.read<RequestsCubit>();
+    cubit.clearSubmissionError();
     setState(() => _selectedIndex = index);
     final bool? submitted = await Navigator.of(context, rootNavigator: true)
         .push<bool>(

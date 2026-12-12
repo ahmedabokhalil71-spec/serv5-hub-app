@@ -5,6 +5,7 @@ import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
 import '../../../../../core/theming/app_colors_extension.dart';
 import '../../../../../core/theming/font_styles.dart';
 import '../../../../../core/widgets/feedback/custom_empty_widget.dart';
+import '../../../../../core/widgets/feedback/custom_error_widget.dart';
 import '../../../../../core/widgets/loading/custom_circle_progress_indicator.dart';
 import '../../../domain/entities/attendance_history_entity.dart';
 import '../../manager/attendance_details_state.dart';
@@ -54,10 +55,15 @@ class AttendanceHistoryContent extends StatelessWidget {
     if (page == null) {
       return SizedBox(
         height: 340.h,
-        child: CustomEmptyWidget(
-          title: state.historyErrorMessage ?? 'attendance.noHistory'.tr(),
-          onRetry: onRetry,
-        ),
+        child: state.historyErrorMessage != null
+            ? CustomErrorWidget(
+                errorMessage: state.historyErrorMessage,
+                onRetry: onRetry,
+              )
+            : CustomEmptyWidget(
+                title: 'attendance.noHistory'.tr(),
+                onRetry: onRetry,
+              ),
       );
     }
 

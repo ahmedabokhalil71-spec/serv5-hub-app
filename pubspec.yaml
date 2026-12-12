@@ -34,15 +34,23 @@ dependencies:
   network_info_plus: ^8.2.1
   animated_theme_switcher_plus: ^1.0.0
   webview_flutter: ^4.14.1
+  pdf: ^3.12.0
+  printing: ^5.14.3
+
 dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  launcher_icons: ^0.16.0
+
+dependency_overrides:
+  archive: ^4.7.1
 
 flutter:
   uses-material-design: true
   assets:
     - assets/translations/
+    - assets/icons/serv5_icon.png
   fonts:
     - family: PlusJakartaSans
       fonts:
@@ -55,3 +63,11 @@ flutter:
           weight: 600
         - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
           weight: 700
+
+launcher_icons:
+  image_path: "assets/icons/serv5_icon.png"
+  android:
+    generate: true
+  ios:
+    generate: true
+    remove_alpha: true

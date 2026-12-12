@@ -150,19 +150,26 @@ class RequestFilters extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    const List<String> defaultKeys = <String>[
+      'all',
+      'pending',
+      'approved',
+      'rejected',
+    ];
     final List<RequestFilterOptionEntity> filteredStatuses = statuses.where((
       option,
     ) {
-      return <String>{
-        'all',
-        'pending',
-        'approved',
-        'rejected',
-      }.contains(option.key);
+      return defaultKeys.contains(option.key);
     }).toList();
+    final List<RequestFilterOptionEntity> effectiveStatuses =
+        filteredStatuses.isNotEmpty
+        ? filteredStatuses
+        : defaultKeys
+              .map((String key) => RequestFilterOptionEntity(key: key))
+              .toList(growable: false);
 
     return _FilterOptions(
-      options: filteredStatuses,
+      options: effectiveStatuses,
       selectedKey: selectedStatus,
       onSelected: onStatusSelected,
     );
@@ -195,32 +202,36 @@ class _FilterOptions extends StatelessWidget {
 
           return Padding(
             padding: EdgeInsetsDirectional.only(end: 8.w),
-            child: Material(
-              color: isSelected ? colors.primary : colors.surface,
-              borderRadius: BorderRadius.circular(14.r),
-              child: InkWell(
-                onTap: () => onSelected(option.key),
+            child: Semantics(
+              button: true,
+              selected: isSelected,
+              child: Material(
+                color: isSelected ? colors.primary : colors.surface,
                 borderRadius: BorderRadius.circular(14.r),
-                child: Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 17.w,
-                    vertical: 12.h,
-                  ),
-                  decoration: BoxDecoration(
-                    borderRadius: BorderRadius.circular(14.r),
-                    border: Border.all(
-                      color: isSelected ? colors.primary : colors.border,
-                      width: 1,
+                child: InkWell(
+                  onTap: () => onSelected(option.key),
+                  borderRadius: BorderRadius.circular(14.r),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 17.w,
+                      vertical: 12.h,
                     ),
-                  ),
-                  child: Text(
-                    label,
-                    style: FontStyles.sansSemiBold(
-                      context,
-                      fontSize: 12.sp,
-                      color: isSelected
-                          ? colors.onPrimary
-                          : colors.textSecondary,
+                    decoration: BoxDecoration(
+                      borderRadius: BorderRadius.circular(14.r),
+                      border: Border.all(
+                        color: isSelected ? colors.primary : colors.border,
+                        width: 1,
+                      ),
+                    ),
+                    child: Text(
+                      label,
+                      style: FontStyles.sansSemiBold(
+                        context,
+                        fontSize: 12.sp,
+                        color: isSelected
+                            ? colors.onPrimary
+                            : colors.textSecondary,
+                      ),
                     ),
                   ),
                 ),

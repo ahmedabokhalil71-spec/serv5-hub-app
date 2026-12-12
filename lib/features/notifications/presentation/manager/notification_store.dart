@@ -8,4 +8,8 @@ class NotificationStore {
   );
 
   static int get unreadCount => 5 - readIndexes.value.length;
+
+  static void reset() {
+    readIndexes.value = <int>{3, 4};
+  }
 }

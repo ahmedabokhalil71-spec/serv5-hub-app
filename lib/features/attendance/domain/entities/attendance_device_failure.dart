@@ -6,6 +6,7 @@ enum AttendanceDeviceIssue {
   locationServiceDisabled,
   locationUnavailable,
   inaccurateLocation,
+  mockLocationDetected,
   deviceIdUnavailable,
 }
 

@@ -48,3 +48,19 @@ class AttendanceLoadFailure extends CheckInState {
 
   final Failure failure;
 }
+
+class EarlyCheckoutRequestSubmitting extends CheckInState {
+  const EarlyCheckoutRequestSubmitting();
+}
+
+class EarlyCheckoutRequestSuccess extends CheckInState {
+  const EarlyCheckoutRequestSuccess({this.message});
+
+  final String? message;
+}
+
+class EarlyCheckoutRequestFailure extends CheckInState {
+  const EarlyCheckoutRequestFailure(this.failure);
+
+  final Failure failure;
+}

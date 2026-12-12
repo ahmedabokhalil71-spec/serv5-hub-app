@@ -17,33 +17,6 @@ class AttendanceDetailsHeader extends StatelessWidget {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              'attendance.eyebrow'.tr(),
-              style: FontStyles.sansSemiBold(
-                context,
-                fontSize: 13.sp,
-                color: colors.textSecondary,
-              ),
-            ),
-            SizedBox(height: 3.h),
-            Text(
-              'attendance.title'.tr(),
-              style: FontStyles.sansBold(
-                context,
-                fontSize: 32.sp,
-                color: colors.onBackground,
-                height: 1.1,
-                letterSpacing: -0.5,
-              ),
-            ),
-          ],
-        ),
-
-        const Spacer(),
-
         Semantics(
           button: true,
           label: 'attendance.back'.tr(),
@@ -58,14 +31,42 @@ class AttendanceDetailsHeader extends StatelessWidget {
               onTap: onBack,
               borderRadius: BorderRadius.circular(18.r),
               child: SizedBox(
-                width: 52.r,
-                height: 52.r,
-                child: IconTheme(
-                  data: IconThemeData(color: colors.onBackground, size: 25.r),
-                  child: const BackButtonIcon(),
+                width: 48.r,
+                height: 48.r,
+                child: Icon(
+                  Icons.arrow_back_ios_new_rounded,
+                  color: colors.onBackground,
+                  size: 20.r,
                 ),
               ),
             ),
+          ),
+        ),
+        SizedBox(width: 14.w),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'attendance.eyebrow'.tr(),
+                style: FontStyles.sansSemiBold(
+                  context,
+                  fontSize: 13.sp,
+                  color: colors.textSecondary,
+                ),
+              ),
+              SizedBox(height: 3.h),
+              Text(
+                'attendance.title'.tr(),
+                style: FontStyles.sansBold(
+                  context,
+                  fontSize: 32.sp,
+                  color: colors.onBackground,
+                  height: 1.1,
+                  letterSpacing: -0.5,
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -240,8 +241,10 @@ class AttendanceInfoRow extends StatelessWidget {
     return Padding(
       padding: EdgeInsets.symmetric(vertical: 10.h),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: <Widget>[
           Expanded(
+            flex: 2,
             child: Text(
               label,
               style: FontStyles.sansRegular(
@@ -251,20 +254,24 @@ class AttendanceInfoRow extends StatelessWidget {
               ),
             ),
           ),
-          if (badge)
-            AttendanceStatusBadge(label: value)
-          else
-            Flexible(
-              child: Text(
-                value,
-                textAlign: TextAlign.end,
-                style: FontStyles.sansBold(
-                  context,
-                  fontSize: 13.sp,
-                  color: colors.onBackground,
-                ),
-              ),
-            ),
+          SizedBox(width: 12.w),
+          Expanded(
+            flex: 3,
+            child: badge
+                ? Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: AttendanceStatusBadge(label: value),
+                  )
+                : Text(
+                    value,
+                    textAlign: TextAlign.start,
+                    style: FontStyles.sansBold(
+                      context,
+                      fontSize: 13.sp,
+                      color: colors.onBackground,
+                    ),
+                  ),
+          ),
         ],
       ),
     );

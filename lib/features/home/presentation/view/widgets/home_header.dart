@@ -11,15 +11,22 @@ class HomeHeader extends StatelessWidget {
   const HomeHeader({
     required this.userName,
     required this.greetingPeriod,
+    this.formattedDate,
     super.key,
   });
 
   final String? userName;
   final HomeGreetingPeriod greetingPeriod;
+  final String? formattedDate;
 
   @override
   Widget build(BuildContext context) {
     final AppColorsExtension colors = context.colors;
+    final String dateText =
+        formattedDate != null && formattedDate!.trim().isNotEmpty
+        ? formattedDate!.trim()
+        : DateFormat.yMMMMEEEEd(context.locale.languageCode)
+              .format(DateTime.now());
 
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -29,8 +36,7 @@ class HomeHeader extends StatelessWidget {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: <Widget>[
               Text(
-                DateFormat.yMMMMEEEEd(context.locale.languageCode)
-                    .format(DateTime.now()),
+                dateText,
                 style: FontStyles.sansSemiBold(
                   context,
                   fontSize: 12.sp,

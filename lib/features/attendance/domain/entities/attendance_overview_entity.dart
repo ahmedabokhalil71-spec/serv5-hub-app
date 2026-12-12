@@ -1,3 +1,5 @@
+import 'attendance_delay_details_entity.dart';
+
 class AttendanceOverviewEntity {
   const AttendanceOverviewEntity({
     required this.records,
@@ -35,6 +37,8 @@ class AttendanceOverviewRecordEntity {
     required this.checkInTime,
     required this.checkOutTime,
     required this.delayMinutes,
+    this.delayFormatted,
+    this.delayDetails,
     required this.workMinutes,
     required this.workHours,
     required this.hourlyDetails,
@@ -45,6 +49,8 @@ class AttendanceOverviewRecordEntity {
   final String? checkInTime, checkOutTime, note;
   final AttendanceOverviewEmployeeEntity employee;
   final int? delayMinutes, workMinutes;
+  final String? delayFormatted;
+  final AttendanceDelayDetailsEntity? delayDetails;
   final double? workHours;
   final AttendanceHourlyDetailsEntity? hourlyDetails;
 }
@@ -112,13 +118,19 @@ class AttendanceOverviewSummaryEntity {
     required this.totalWorkHours,
     required this.formattedWorkTime,
     required this.formattedDelayTime,
+    this.delayFormatted,
+    this.delayDetails,
   });
 
-  final int? totalRecords, presentCount, inProgressCount, lateCount, absentCount;
+  final int? totalRecords,
+      presentCount,
+      inProgressCount,
+      lateCount,
+      absentCount;
   final int? leaveCount, permissionCount, totalDelayMinutes, totalWorkMinutes;
   final double? totalWorkHours;
-  final String? formattedWorkTime, formattedDelayTime;
-
+  final String? formattedWorkTime, formattedDelayTime, delayFormatted;
+  final AttendanceDelayDetailsEntity? delayDetails;
 }
 
 class AttendanceOverviewPaginationEntity {

@@ -24,10 +24,19 @@ class HomeCubit extends Cubit<HomeState> {
     emit(state.copyWith(userName: normalizedName));
   }
 
+  void refreshGreeting() {
+    if (isClosed) return;
+    final HomeGreetingPeriod currentPeriod = greetingPeriodFor(_now());
+    if (currentPeriod != state.greetingPeriod) {
+      emit(state.copyWith(greetingPeriod: currentPeriod));
+    }
+  }
+
   void recordAttendance(
     AttendanceEntity? attendance, {
     AttendanceAction? completedAction,
   }) {
+    final DateTime currentNow = _now();
     final DateTime? checkInTime = attendance?.checkInTime;
     final DateTime? checkOutTime = attendance?.checkOutTime;
     final bool hasAttendance =
@@ -37,7 +46,7 @@ class HomeCubit extends Cubit<HomeState> {
       AttendanceAction.checkOut => false,
       null => attendance?.isCheckedIn ?? false,
     };
-    final DateTime? endedAt = checkOutTime ?? (isCheckedIn ? _now() : null);
+    final DateTime? endedAt = checkOutTime ?? (isCheckedIn ? currentNow : null);
     final Duration elapsed = checkInTime == null || endedAt == null
         ? Duration.zero
         : endedAt.difference(checkInTime);
@@ -48,7 +57,7 @@ class HomeCubit extends Cubit<HomeState> {
         ? Duration.zero
         : elapsed;
     _elapsedBase = workingDuration;
-    _elapsedCapturedAt = _now();
+    _elapsedCapturedAt = currentNow;
     _timer?.cancel();
     emit(
       state.copyWith(
@@ -61,18 +70,22 @@ class HomeCubit extends Cubit<HomeState> {
         attendanceRecord: attendance,
         clearAttendanceRecord: attendance == null,
         workingDuration: workingDuration,
+        elapsedSinceSync: Duration.zero,
+        greetingPeriod: greetingPeriodFor(currentNow),
       ),
     );
     if (!isCheckedIn || (checkInTime == null && elapsedSeconds == null)) return;
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       final DateTime? capturedAt = _elapsedCapturedAt;
       if (capturedAt == null || isClosed) return;
-      final Duration duration = _now().difference(capturedAt);
+      final DateTime tickNow = _now();
+      final Duration duration = tickNow.difference(capturedAt);
+      final Duration safeDelta = duration.isNegative ? Duration.zero : duration;
       emit(
         state.copyWith(
-          workingDuration: duration.isNegative
-              ? _elapsedBase
-              : _elapsedBase + duration,
+          workingDuration: _elapsedBase + safeDelta,
+          elapsedSinceSync: safeDelta,
+          greetingPeriod: greetingPeriodFor(tickNow),
         ),
       );
     });

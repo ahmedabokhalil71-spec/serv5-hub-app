@@ -60,11 +60,12 @@ class _LeaveRequestScreenState extends State<LeaveRequestScreen> {
       firstDate: firstDate,
       lastDate: lastDate,
       builder: (context, child) {
+        final ThemeData baseTheme = Theme.of(context);
         return Theme(
-          data: Theme.of(context).copyWith(
-            colorScheme: ColorScheme.light(
-              primary: colors.brandNavy,
-              onPrimary: colors.onBrand,
+          data: baseTheme.copyWith(
+            colorScheme: baseTheme.colorScheme.copyWith(
+              primary: colors.isDark ? colors.primary : colors.brandNavy,
+              onPrimary: colors.isDark ? colors.onPrimary : colors.onBrand,
               surface: colors.surface,
               onSurface: colors.textPrimary,
             ),
@@ -322,51 +323,58 @@ class _LeaveRequestScreenState extends State<LeaveRequestScreen> {
     bool isArabic,
   ) {
     return Row(
-      mainAxisAlignment: MainAxisAlignment.spaceBetween,
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
-        Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Text(
-              'requests.newRequest'.tr(),
-              style: FontStyles.sansMedium(
-                context,
-                fontSize: 13.sp,
-                color: colors.textSecondary,
+        Semantics(
+          button: true,
+          label: MaterialLocalizations.of(context).backButtonTooltip,
+          child: InkWell(
+            onTap: () => Navigator.maybePop(context),
+            borderRadius: BorderRadius.circular(14.r),
+            child: Container(
+              width: 44.w,
+              height: 44.h,
+              decoration: BoxDecoration(
+                color: colors.border.withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(14.r),
               ),
-            ),
-            SizedBox(height: 2.h),
-            Text(
-              _localized(
-                    isArabic ? selectedType?.nameAr : selectedType?.nameEn,
-                    selectedType?.name,
-                    'requests.leave'.tr(),
-                  ) ??
-                  'requests.leave'.tr(),
-              style: FontStyles.sansBold(
-                context,
-                fontSize: 26.sp,
+              child: Icon(
+                Icons.arrow_back_ios_new_rounded,
                 color: colors.onBackground,
-                letterSpacing: -0.5,
+                size: 20.sp,
               ),
             ),
-          ],
+          ),
         ),
-        InkWell(
-          onTap: () => Navigator.maybePop(context),
-          borderRadius: BorderRadius.circular(14.r),
-          child: Container(
-            width: 44.w,
-            height: 44.h,
-            decoration: BoxDecoration(
-              color: colors.border.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(14.r),
-            ),
-            child: IconTheme(
-              data: IconThemeData(color: colors.onBackground, size: 26.sp),
-              child: const BackButtonIcon(),
-            ),
+        SizedBox(width: 12.w),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                'requests.newRequest'.tr(),
+                style: FontStyles.sansMedium(
+                  context,
+                  fontSize: 13.sp,
+                  color: colors.textSecondary,
+                ),
+              ),
+              SizedBox(height: 2.h),
+              Text(
+                _localized(
+                      isArabic ? selectedType?.nameAr : selectedType?.nameEn,
+                      selectedType?.name,
+                      'requests.leave'.tr(),
+                    ) ??
+                    'requests.leave'.tr(),
+                style: FontStyles.sansBold(
+                  context,
+                  fontSize: 26.sp,
+                  color: colors.onBackground,
+                  letterSpacing: -0.5,
+                ),
+              ),
+            ],
           ),
         ),
       ],
@@ -573,32 +581,39 @@ class _LeaveRequestScreenState extends State<LeaveRequestScreen> {
     required VoidCallback onTap,
     required IconData icon,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14.r),
-      child: Container(
-        height: 54.h,
-        padding: EdgeInsets.symmetric(horizontal: 16.w),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(14.r),
-          border: Border.all(color: colors.border, width: 1),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: <Widget>[
-            Text(
-              value ?? hintText,
-              style: FontStyles.sansRegular(
-                context,
-                fontSize: 15.sp,
-                color: value != null
-                    ? colors.textPrimary
-                    : colors.textSecondary,
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14.r),
+        side: BorderSide(color: colors.border, width: 1),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14.r),
+        child: Container(
+          height: 54.h,
+          padding: EdgeInsets.symmetric(horizontal: 16.w),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  value ?? hintText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: FontStyles.sansRegular(
+                    context,
+                    fontSize: 15.sp,
+                    color: value != null
+                        ? colors.textPrimary
+                        : colors.textSecondary,
+                  ),
+                ),
               ),
-            ),
-            Icon(icon, color: colors.textSecondary, size: 20.sp),
-          ],
+              SizedBox(width: 8.w),
+              Icon(icon, color: colors.textSecondary, size: 20.sp),
+            ],
+          ),
         ),
       ),
     );

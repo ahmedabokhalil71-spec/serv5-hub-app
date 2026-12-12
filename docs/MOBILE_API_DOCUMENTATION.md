@@ -12,22 +12,16 @@
 
 | الاسم | البريد الإلكتروني | كلمة المرور | الدور الوظيفي |
 | :--- | :--- | :--- | :--- |
-| **System Admin** | `admin@serv5.com` | `Serv5Admin2026!` | Super Admin / HR |
-| **Shahd** | `shahd@serv5.com` | `123123` | Employee |
-| **Eng. Heba Abdelhamid** | `hebaabdelhamid@gmail.com` | `123456789` | HR / Admin |
-| **Maryam Tarek** | `maryamtarek784@gmail.com` | `M12345678mm@` | Employee |
-| **Hatem Hassan** | `hatemhassanmohammed@gmail.com` | `hatem2006` | Employee |
-| **Menna Hamada** | `mennahamada@gmail.com` | `Menna278` | Employee |
-| **Ali** | `ali5553754@gmail.com` | `12345678` | Employee |
-| **Abo Khalil** | `abokhalil@gmail.com` | `123123456` | Employee |
-| **Osama Gamal** | `oosamaaggamall@gmail.com` | `Serv51234` | Employee |
+| **System Admin (Placeholder)** | `admin@example.com` | `<REDACTED_IN_REPO>` | Super Admin / HR |
+| **Employee 1 (Placeholder)** | `employee1@example.com` | `<REDACTED_IN_REPO>` | Employee |
+| **HR Admin (Placeholder)** | `hr.admin@example.com` | `<REDACTED_IN_REPO>` | HR / Admin |
 
 ### تسجيل الدخول:
 `POST /auth/login` 
 ```json
 {
-  "email": "shahd@serv5.com",
-  "password": "123123"
+  "email": "employee1@example.com",
+  "password": "<REDACTED_IN_REPO>"
 }
 ```
 

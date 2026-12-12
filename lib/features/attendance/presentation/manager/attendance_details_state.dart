@@ -6,6 +6,11 @@ class AttendanceDetailsState {
     this.checkInTime,
     this.checkOutTime,
     this.workingDuration = Duration.zero,
+    this.formattedDate,
+    this.statusLabel,
+    this.delayMinutes,
+    this.isAuthenticated = false,
+    this.userRole,
     this.showHistory = false,
     this.historyPage,
     this.isHistoryLoading = false,
@@ -21,6 +26,11 @@ class AttendanceDetailsState {
   final DateTime? checkInTime;
   final DateTime? checkOutTime;
   final Duration workingDuration;
+  final String? formattedDate;
+  final String? statusLabel;
+  final int? delayMinutes;
+  final bool isAuthenticated;
+  final String? userRole;
   final bool showHistory;
   final AttendanceHistoryPageEntity? historyPage;
   final bool isHistoryLoading;
@@ -53,6 +63,11 @@ class AttendanceDetailsState {
       checkInTime: checkInTime,
       checkOutTime: checkOutTime,
       workingDuration: workingDuration ?? this.workingDuration,
+      formattedDate: formattedDate,
+      statusLabel: statusLabel,
+      delayMinutes: delayMinutes,
+      isAuthenticated: isAuthenticated,
+      userRole: userRole,
       showHistory: showHistory ?? this.showHistory,
       historyPage: clearHistoryPage ? null : historyPage ?? this.historyPage,
       isHistoryLoading: isHistoryLoading ?? this.isHistoryLoading,
@@ -82,6 +97,11 @@ class AttendanceDetailsState {
           checkInTime == other.checkInTime &&
           checkOutTime == other.checkOutTime &&
           workingDuration == other.workingDuration &&
+          formattedDate == other.formattedDate &&
+          statusLabel == other.statusLabel &&
+          delayMinutes == other.delayMinutes &&
+          isAuthenticated == other.isAuthenticated &&
+          userRole == other.userRole &&
           showHistory == other.showHistory &&
           historyPage == other.historyPage &&
           isHistoryLoading == other.isHistoryLoading &&
@@ -98,6 +118,11 @@ class AttendanceDetailsState {
     checkInTime,
     checkOutTime,
     workingDuration,
+    formattedDate,
+    statusLabel,
+    delayMinutes,
+    isAuthenticated,
+    userRole,
     showHistory,
     historyPage,
     isHistoryLoading,

@@ -32,7 +32,7 @@ class CheckInRemoteDataSourceImpl implements CheckInRemoteDataSource {
     return _submitAttendance(
       endpoint: ApisEndpoints.checkOut,
       defaultFailureMessage: 'Check-out failed.',
-      includeWifi: false,
+      includeWifi: true,
     );
   }
 
@@ -47,7 +47,9 @@ class CheckInRemoteDataSourceImpl implements CheckInRemoteDataSource {
       data: includeWifi ? request.toJson() : request.toCheckOutJson(),
     );
 
-    return result.fold((Failure failure) => throw failure, (dynamic response) {
+    return result.fold((Failure failure) => throw failure, (
+      dynamic response,
+    ) async {
       if (response is! Map) {
         throw const ServerFailure('Invalid attendance response.');
       }
@@ -64,6 +66,10 @@ class CheckInRemoteDataSourceImpl implements CheckInRemoteDataSource {
       }
       final attendance = model.attendance;
       if (attendance == null) {
+        final AttendanceEntity? refreshed = await getTodayAttendance();
+        if (refreshed != null) {
+          return refreshed;
+        }
         throw const ServerFailure('Invalid attendance response.');
       }
 
