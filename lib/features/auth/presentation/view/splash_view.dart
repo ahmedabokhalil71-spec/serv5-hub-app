@@ -1,3 +1,4 @@
+import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:go_router/go_router.dart';
@@ -37,7 +38,7 @@ class _SplashViewState extends State<SplashView> {
                 const AuthBrand(),
                 SizedBox(height: 8.h),
                 Text(
-                  'Workforce, in one place.',
+                  'splash.tagline'.tr(),
                   style: FontStyles.sansRegular(
                     context,
                     fontSize: 13.sp,
@@ -48,7 +49,7 @@ class _SplashViewState extends State<SplashView> {
                 const AuthProgressIndicator(),
                 SizedBox(height: 48.h),
                 Text(
-                  'Employee app · Version 1.0.0',
+                  'splash.version'.tr(),
                   style: FontStyles.sansRegular(
                     context,
                     fontSize: 11.sp,

@@ -4,9 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/di/service_locator.dart';
 import '../../../../core/navigation/app_routes.dart';
-import '../../../../core/network/auth_session_manager.dart';
 import '../../../../core/theming/app_colors_extension.dart';
 import '../../../../core/theming/font_styles.dart';
 import '../../../../core/widgets/feedback/custom_empty_widget.dart';
@@ -28,24 +26,27 @@ class _AbsencesViewState extends State<AbsencesView> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final AuthSessionManager? session =
-          getIt.isRegistered<AuthSessionManager>()
-          ? getIt<AuthSessionManager>()
-          : null;
-      if (session?.isAuthenticated != true ||
-          !AuthSessionManager.isAdminRole(session?.userRole)) {
+      final AbsencesCubit cubit = context.read<AbsencesCubit>();
+      if (!cubit.hasAdminAccess) {
         context.go(AppRoutes.home);
         return;
       }
-      context.read<AbsencesCubit>().load(
-        languageCode: context.locale.languageCode,
-      );
+      cubit.load(languageCode: context.locale.languageCode);
     });
   }
 
   @override
   Widget build(BuildContext context) =>
-      BlocBuilder<AbsencesCubit, AbsencesState>(
+      BlocConsumer<AbsencesCubit, AbsencesState>(
+        listenWhen: (AbsencesState previous, AbsencesState current) =>
+            previous.errorMessage != current.errorMessage &&
+            current.errorMessage != null &&
+            current.absences.isNotEmpty,
+        listener: (BuildContext context, AbsencesState state) {
+          ScaffoldMessenger.of(context)
+            ..hideCurrentSnackBar()
+            ..showSnackBar(SnackBar(content: Text(state.errorMessage!)));
+        },
         builder: (BuildContext context, AbsencesState state) {
           final AbsencesCubit cubit = context.read<AbsencesCubit>();
           final AppColorsExtension colors = context.colors;
@@ -55,7 +56,13 @@ class _AbsencesViewState extends State<AbsencesView> {
               title: Text('attendance.absences.title'.tr()),
               leading: IconButton(
                 tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-                onPressed: () => context.pop(),
+                onPressed: () {
+                  if (context.canPop()) {
+                    context.pop();
+                  } else {
+                    context.go(AppRoutes.home);
+                  }
+                },
                 icon: const Icon(Icons.arrow_back_ios_new_rounded),
               ),
             ),
@@ -136,7 +143,10 @@ class _AbsencesViewState extends State<AbsencesView> {
       );
     }
     if (state.absences.isEmpty) {
-      return CustomEmptyWidget(title: 'attendance.absences.empty'.tr());
+      return CustomEmptyWidget(
+        title: 'attendance.absences.empty'.tr(),
+        onRetry: () => cubit.load(languageCode: context.locale.languageCode),
+      );
     }
     return RefreshIndicator(
       onRefresh: () => cubit.load(languageCode: context.locale.languageCode),

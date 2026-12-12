@@ -1,23 +1,37 @@
 import 'dart:math';
 
+import '../network/tocken_storage_service.dart';
 import '../utils/constants/storage_keys.dart';
 import '../utils/shared_prefrences_helper.dart';
 
 /// Creates and persists an app-scoped UUID used to identify this installation.
 class PersistentDeviceIdService {
-  PersistentDeviceIdService(this._prefsHelper, {Random? secureRandom})
-    : _secureRandom = secureRandom ?? Random.secure();
+  PersistentDeviceIdService(
+    this._prefsHelper, {
+    this._tokenStorage,
+    Random? secureRandom,
+  }) : _secureRandom = secureRandom ?? Random.secure();
 
   final SharedPrefsHelper _prefsHelper;
+  final TokenStorageService? _tokenStorage;
   final Random _secureRandom;
 
   Future<String> getDeviceId() async {
+    final String? secureId = (await _tokenStorage?.getDeviceId())?.trim();
+    if (secureId != null && _isUuid(secureId)) {
+      return secureId;
+    }
+
     final String? storedId = _prefsHelper
         .getString(StorageKeys.loginDeviceId)
         ?.trim();
-    if (storedId != null && _isUuid(storedId)) return storedId;
+    if (storedId != null && _isUuid(storedId)) {
+      await _tokenStorage?.saveDeviceId(storedId);
+      return storedId;
+    }
 
     final String deviceId = _generateUuidV4();
+    await _tokenStorage?.saveDeviceId(deviceId);
     await _prefsHelper.setString(StorageKeys.loginDeviceId, deviceId);
     return deviceId;
   }

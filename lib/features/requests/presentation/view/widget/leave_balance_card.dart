@@ -54,21 +54,27 @@ class LeaveBalanceCard extends StatelessWidget {
                   ),
                 ),
               ),
-              Text(
-                _localized(
-                  isArabic
-                      ? balanceCard?.leaveTypeNameAr ??
-                            featuredBalance?.leaveTypeNameAr
-                      : balanceCard?.leaveTypeNameEn ??
-                            featuredBalance?.leaveTypeNameEn,
-                  balanceCard?.leaveTypeName ??
-                      featuredBalance?.leaveTypeName ??
-                      'requests.annualLeave'.tr(),
-                ),
-                style: FontStyles.sansSemiBold(
-                  context,
-                  fontSize: 12.sp,
-                  color: colors.textPrimary,
+              SizedBox(width: 8.w),
+              Flexible(
+                child: Text(
+                  _localized(
+                    isArabic
+                        ? balanceCard?.leaveTypeNameAr ??
+                              featuredBalance?.leaveTypeNameAr
+                        : balanceCard?.leaveTypeNameEn ??
+                              featuredBalance?.leaveTypeNameEn,
+                    balanceCard?.leaveTypeName ??
+                        featuredBalance?.leaveTypeName ??
+                        'requests.annualLeave'.tr(),
+                  ),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.end,
+                  style: FontStyles.sansSemiBold(
+                    context,
+                    fontSize: 12.sp,
+                    color: colors.textPrimary,
+                  ),
                 ),
               ),
             ],

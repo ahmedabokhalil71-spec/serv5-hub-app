@@ -14,6 +14,7 @@ import '../../../../core/widgets/feedback/custom_confirmation_dialog.dart';
 import '../../../auth/domain/entities/current_user.dart';
 import '../../../auth/presentation/manager/auth_state.dart';
 import '../../../auth/presentation/manager/auth_cubit.dart';
+import 'employment_details_view.dart';
 import 'settings_view.dart';
 
 class ProfileView extends StatefulWidget {
@@ -127,7 +128,7 @@ class _ProfileViewState extends State<ProfileView> {
               context,
               Icons.notifications_none_rounded,
               'profile.notificationPreferences',
-              () => context.push(AppRoutes.notifications),
+              () => context.push(AppRoutes.settings),
             ),
           ]),
           context.gapH(18),
@@ -153,24 +154,43 @@ class _ProfileViewState extends State<ProfileView> {
           ]),
           context.gapH(18),
           _section(context, 'profile.account', <Widget>[
-            ListTile(
-              contentPadding: EdgeInsets.symmetric(horizontal: 14.w),
-              leading: Icon(Icons.logout_rounded, color: colors.secondary),
-              title: Text(
-                'profile.logout'.tr(),
-                style: FontStyles.cardTitle(context, color: colors.secondary),
-              ),
-              onTap: () => showDialog<void>(
-                context: context,
-                builder: (_) => CustomConfirmationDialog(
-                  title: 'profile.logoutTitle'.tr(),
-                  subtitle: 'profile.logoutMessage'.tr(),
-                  confirmText: 'profile.confirm'.tr(),
-                  cancelText: 'profile.cancel'.tr(),
-                  confirmColor: colors.secondary,
-                  onConfirm: () => context.read<AuthCubit>().logout(),
-                ),
-              ),
+            BlocBuilder<AuthCubit, AuthState>(
+              builder: (BuildContext context, AuthState state) {
+                final bool isLoggingOut = state is AuthLoggingOut;
+                return ListTile(
+                  contentPadding: EdgeInsets.symmetric(horizontal: 14.w),
+                  leading: isLoggingOut
+                      ? SizedBox(
+                          width: 20.r,
+                          height: 20.r,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: colors.secondary,
+                          ),
+                        )
+                      : Icon(Icons.logout_rounded, color: colors.secondary),
+                  title: Text(
+                    'profile.logout'.tr(),
+                    style: FontStyles.cardTitle(
+                      context,
+                      color: colors.secondary,
+                    ),
+                  ),
+                  onTap: isLoggingOut
+                      ? null
+                      : () => showDialog<void>(
+                          context: context,
+                          builder: (_) => CustomConfirmationDialog(
+                            title: 'profile.logoutTitle'.tr(),
+                            subtitle: 'profile.logoutMessage'.tr(),
+                            confirmText: 'profile.confirm'.tr(),
+                            cancelText: 'profile.cancel'.tr(),
+                            confirmColor: colors.secondary,
+                            onConfirm: () => context.read<AuthCubit>().logout(),
+                          ),
+                        ),
+                );
+              },
             ),
           ]),
         ],
@@ -278,7 +298,7 @@ class _ProfileHeader extends StatelessWidget {
     if (isLoading) {
       identitySummary = 'profile.loading'.tr();
     } else if (user == null) {
-      identitySummary = 'profile.identitySummary'.tr();
+      identitySummary = '-';
     } else {
       final CurrentUser loadedUser = user!;
       identitySummary = '${loadedUser.employeeId} • ${loadedUser.email}';
@@ -324,7 +344,7 @@ class _ProfileHeader extends StatelessWidget {
                   ),
                 context.gapH(4),
                 Text(
-                  user?.role ?? 'profile.jobTitleValue'.tr(),
+                  user == null ? '-' : formatUserRoleLabel(user?.role),
                   style: FontStyles.sansRegular(
                     context,
                     fontSize: 13.sp,

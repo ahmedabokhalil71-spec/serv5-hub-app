@@ -117,6 +117,11 @@ class AttendanceDeviceServiceImpl implements AttendanceDeviceService {
                   timeLimit: locationTimeout,
                 ),
               ))();
+      if (position.isMocked) {
+        throw const AttendanceDeviceServiceException(
+          AttendanceDeviceIssue.mockLocationDetected,
+        );
+      }
       if (!position.latitude.isFinite ||
           !position.longitude.isFinite ||
           position.latitude < -90 ||

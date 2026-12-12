@@ -5,12 +5,18 @@ import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
 
 import 'package:serv5_hub/core/theming/app_colors_extension.dart';
 import 'package:serv5_hub/core/theming/font_styles.dart';
+import 'package:serv5_hub/core/utils/time_formatters.dart';
+import 'package:serv5_hub/core/widgets/pickers/app_picker_sheets.dart';
 import 'package:serv5_hub/features/requests/domain/entities/requests_entity.dart';
 import 'package:serv5_hub/features/requests/presentation/manager/requests_cubit.dart';
 import 'package:serv5_hub/features/requests/presentation/manager/requests_state.dart';
 
 class PermissionRequestScreen extends StatefulWidget {
-  const PermissionRequestScreen({super.key});
+  const PermissionRequestScreen({super.key, this.now = DateTime.now});
+
+  /// Clock used to validate the selected date and time. Tests override it to
+  /// get deterministic "today" and "now" values.
+  final DateTime Function() now;
 
   @override
   State<PermissionRequestScreen> createState() =>
@@ -21,7 +27,16 @@ class _PermissionRequestScreenState extends State<PermissionRequestScreen> {
   DateTime? _selectedDate;
   TimeOfDay? _selectedTime;
 
+  /// Translation key explaining why the selected time was rejected or cleared.
+  String? _timeNoticeKey;
+
   final GlobalKey<FormState> _formKey = GlobalKey<FormState>();
+  final GlobalKey<FormFieldState<DateTime>> _dateFieldKey =
+      GlobalKey<FormFieldState<DateTime>>();
+  final GlobalKey<FormFieldState<TimeOfDay>> _timeFieldKey =
+      GlobalKey<FormFieldState<TimeOfDay>>();
+  final GlobalKey<FormFieldState<String>> _durationFieldKey =
+      GlobalKey<FormFieldState<String>>();
   final TextEditingController _durationController = TextEditingController();
   final TextEditingController _reasonController = TextEditingController();
 
@@ -32,87 +47,94 @@ class _PermissionRequestScreenState extends State<PermissionRequestScreen> {
     super.dispose();
   }
 
-  Future<void> _pickDate(
-    BuildContext context,
-    AppColorsExtension colors,
-    ValueChanged<DateTime> onSelected,
-  ) async {
-    final DateTime today = DateUtils.dateOnly(DateTime.now());
+  Future<void> _pickDate() async {
+    final DateTime today = DateUtils.dateOnly(widget.now());
     final DateTime lastDate = today.add(const Duration(days: 365));
-    final DateTime candidateInitial = DateUtils.dateOnly(
-      _selectedDate ?? today,
-    );
+    final DateTime candidateInitial = _selectedDate ?? today;
     final DateTime initialDate = candidateInitial.isBefore(today)
         ? today
         : candidateInitial.isAfter(lastDate)
         ? lastDate
         : candidateInitial;
 
-    final DateTime? picked = await showDatePicker(
+    final DateTime? picked = await AppPickerSheets.showDate(
       context: context,
       initialDate: initialDate,
       firstDate: today,
       lastDate: lastDate,
-      builder: (context, child) {
-        final ThemeData baseTheme = Theme.of(context);
-        return Theme(
-          data: baseTheme.copyWith(
-            colorScheme: baseTheme.colorScheme.copyWith(
-              primary: colors.isDark ? colors.primary : colors.brandNavy,
-              onPrimary: colors.isDark ? colors.onPrimary : colors.onBrand,
-              surface: colors.surface,
-              onSurface: colors.textPrimary,
-            ),
-          ),
-          child: child!,
-        );
-      },
     );
     if (picked == null || !mounted) return;
-    final DateTime normalizedPicked = DateUtils.dateOnly(picked);
+    final DateTime date = DateUtils.dateOnly(picked);
+    final TimeOfDay? time = _selectedTime;
+    final bool clearsTime = time != null && _isPastTime(time, date);
     setState(() {
-      _selectedDate = normalizedPicked;
+      _selectedDate = date;
+      if (clearsTime) {
+        _selectedTime = null;
+        _timeNoticeKey = 'requests.timeClearedAfterDateChange';
+      }
     });
-    onSelected(normalizedPicked);
-    if (!context.mounted) return;
+    _dateFieldKey.currentState?.validate();
+    if (clearsTime) _timeFieldKey.currentState?.validate();
     context.read<RequestsCubit>().clearSubmissionError();
   }
 
-  Future<void> _pickTime(
-    BuildContext context,
-    AppColorsExtension colors,
-    ValueChanged<TimeOfDay> onSelected,
-  ) async {
-    final TimeOfDay? picked = await showTimePicker(
+  Future<void> _pickTime() async {
+    final TimeOfDay? picked = await AppPickerSheets.showTime(
       context: context,
-      initialTime: _selectedTime ?? TimeOfDay.now(),
-      builder: (context, child) {
-        final ThemeData baseTheme = Theme.of(context);
-        return Theme(
-          data: baseTheme.copyWith(
-            colorScheme: baseTheme.colorScheme.copyWith(
-              primary: colors.isDark ? colors.primary : colors.brandNavy,
-              onPrimary: colors.isDark ? colors.onPrimary : colors.onBrand,
-              surface: colors.surface,
-              onSurface: colors.textPrimary,
-            ),
-          ),
-          child: child!,
-        );
-      },
+      initialTime: _selectedTime ?? TimeOfDay.fromDateTime(widget.now()),
     );
     if (picked == null || !mounted) return;
+    final DateTime? date = _selectedDate;
+    final bool isPast = date != null && _isPastTime(picked, date);
     setState(() {
-      _selectedTime = picked;
+      _selectedTime = isPast ? null : picked;
+      _timeNoticeKey = isPast ? 'requests.pastTimeNotAllowed' : null;
     });
-    onSelected(picked);
-    if (!context.mounted) return;
+    _timeFieldKey.currentState?.validate();
+    if (_durationController.text.trim().isNotEmpty) {
+      _durationFieldKey.currentState?.validate();
+    }
     context.read<RequestsCubit>().clearSubmissionError();
+  }
+
+  /// Whether [time] on [date] is already in the past.
+  ///
+  /// Times in the current minute are still accepted.
+  bool _isPastTime(TimeOfDay time, DateTime date) {
+    final DateTime now = widget.now();
+    final DateTime today = DateUtils.dateOnly(now);
+    if (date.isBefore(today)) return true;
+    if (!DateUtils.isSameDay(date, today)) return false;
+    return _minutesOfDay(time) < now.hour * 60 + now.minute;
+  }
+
+  String? _validateDate(DateTime? _) {
+    final DateTime? date = _selectedDate;
+    if (date == null) return 'requests.requestedDateRequired'.tr();
+    if (date.isBefore(DateUtils.dateOnly(widget.now()))) {
+      return 'requests.pastDateNotAllowed'.tr();
+    }
+    return null;
+  }
+
+  String? _validateTime(TimeOfDay? _) {
+    final TimeOfDay? time = _selectedTime;
+    if (time == null) {
+      return (_timeNoticeKey ?? 'requests.requestedTimeRequired').tr();
+    }
+    final DateTime? date = _selectedDate;
+    if (date != null && _isPastTime(time, date)) {
+      return 'requests.pastTimeNotAllowed'.tr();
+    }
+    return null;
   }
 
   void _submit(BuildContext context) {
+    // Re-runs every rule (required, past date/time, midnight) against the
+    // current clock, so a time that expired while the form was open is caught.
     final bool isFormValid = _formKey.currentState!.validate();
-    final num? duration = num.tryParse(_durationController.text.trim());
+    final num? duration = _parseDuration(_durationController.text);
     if (!isFormValid ||
         _selectedDate == null ||
         _selectedTime == null ||
@@ -161,39 +183,17 @@ class _PermissionRequestScreenState extends State<PermissionRequestScreen> {
                   SizedBox(height: 28.h),
                   _buildFieldLabel(context, colors, 'requests.date'),
                   SizedBox(height: 8.h),
-                  FormField<DateTime>(
-                    initialValue: _selectedDate,
-                    validator: (DateTime? value) => value == null
-                        ? 'requests.requestedDateRequired'.tr()
-                        : null,
-                    builder: (FormFieldState<DateTime> field) => Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        _buildClickableField(
-                          context: context,
-                          colors: colors,
-                          hintText: 'requests.selectDate'.tr(),
-                          value: field.value == null
-                              ? null
-                              : _dateString(field.value!),
-                          onTap: () =>
-                              _pickDate(context, colors, field.didChange),
-                          icon: Icons.calendar_today_rounded,
-                        ),
-                        if (field.errorText != null)
-                          Padding(
-                            padding: EdgeInsets.only(top: 5.h),
-                            child: Text(
-                              field.errorText!,
-                              style: FontStyles.sansRegular(
-                                context,
-                                fontSize: 12.sp,
-                                color: colors.error,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                  _buildPickerFormField<DateTime>(
+                    context: context,
+                    colors: colors,
+                    fieldKey: _dateFieldKey,
+                    validator: _validateDate,
+                    hintText: 'requests.selectDate'.tr(),
+                    value: _selectedDate == null
+                        ? null
+                        : _dateString(_selectedDate!),
+                    onTap: _pickDate,
+                    icon: Icons.calendar_today_rounded,
                   ),
                   _buildServerFieldError(
                     context,
@@ -203,37 +203,17 @@ class _PermissionRequestScreenState extends State<PermissionRequestScreen> {
                   SizedBox(height: 20.h),
                   _buildFieldLabel(context, colors, 'requests.requestedTime'),
                   SizedBox(height: 8.h),
-                  FormField<TimeOfDay>(
-                    initialValue: _selectedTime,
-                    validator: (TimeOfDay? value) => value == null
-                        ? 'requests.requestedTimeRequired'.tr()
-                        : null,
-                    builder: (FormFieldState<TimeOfDay> field) => Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        _buildClickableField(
-                          context: context,
-                          colors: colors,
-                          hintText: 'requests.selectTime'.tr(),
-                          value: field.value?.format(context),
-                          onTap: () =>
-                              _pickTime(context, colors, field.didChange),
-                          icon: Icons.access_time_rounded,
-                        ),
-                        if (field.errorText != null)
-                          Padding(
-                            padding: EdgeInsets.only(top: 5.h),
-                            child: Text(
-                              field.errorText!,
-                              style: FontStyles.sansRegular(
-                                context,
-                                fontSize: 12.sp,
-                                color: colors.error,
-                              ),
-                            ),
-                          ),
-                      ],
-                    ),
+                  _buildPickerFormField<TimeOfDay>(
+                    context: context,
+                    colors: colors,
+                    fieldKey: _timeFieldKey,
+                    validator: _validateTime,
+                    hintText: 'requests.selectTime'.tr(),
+                    value: _selectedTime == null
+                        ? null
+                        : formatTimeOfDay(_selectedTime!),
+                    onTap: _pickTime,
+                    icon: Icons.access_time_rounded,
                   ),
                   _buildServerFieldError(
                     context,
@@ -246,6 +226,7 @@ class _PermissionRequestScreenState extends State<PermissionRequestScreen> {
                   _buildTextField(
                     context,
                     colors,
+                    fieldKey: _durationFieldKey,
                     controller: _durationController,
                     hint: 'requests.enterDuration'.tr(),
                     keyboardType: TextInputType.number,
@@ -296,14 +277,36 @@ class _PermissionRequestScreenState extends State<PermissionRequestScreen> {
     );
   }
 
+  static num? _parseDuration(String raw) {
+    final StringBuffer normalized = StringBuffer();
+    for (final int rune in raw.trim().runes) {
+      if (rune >= 0x0660 && rune <= 0x0669) {
+        normalized.writeCharCode(0x30 + (rune - 0x0660));
+      } else if (rune >= 0x06F0 && rune <= 0x06F9) {
+        normalized.writeCharCode(0x30 + (rune - 0x06F0));
+      } else if (rune == 0x066B || rune == 0x060C) {
+        normalized.write('.');
+      } else {
+        normalized.writeCharCode(rune);
+      }
+    }
+    return num.tryParse(normalized.toString());
+  }
+
   String? _validateDuration(String? value) {
     if (value == null || value.trim().isEmpty) {
       return 'requests.durationRequired'.tr();
     }
 
-    final num? duration = num.tryParse(value.trim());
+    final num? duration = _parseDuration(value);
     if (duration == null || !duration.isFinite || duration <= 0) {
       return 'requests.invalidDuration'.tr();
+    }
+
+    final TimeOfDay? time = _selectedTime;
+    if (time != null &&
+        _minutesOfDay(time) + duration * 60 > Duration.minutesPerDay) {
+      return 'requests.durationCrossesMidnight'.tr();
     }
     return null;
   }
@@ -317,20 +320,24 @@ class _PermissionRequestScreenState extends State<PermissionRequestScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
-        InkWell(
-          onTap: () => Navigator.maybePop(context),
-          borderRadius: BorderRadius.circular(14.r),
-          child: Container(
-            width: 44.w,
-            height: 44.h,
-            decoration: BoxDecoration(
-              color: colors.border.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(14.r),
-            ),
-            child: Icon(
-              Icons.arrow_back_ios_new_rounded,
-              color: colors.onBackground,
-              size: 20.sp,
+        Semantics(
+          button: true,
+          label: MaterialLocalizations.of(context).backButtonTooltip,
+          child: InkWell(
+            onTap: () => Navigator.maybePop(context),
+            borderRadius: BorderRadius.circular(14.r),
+            child: Container(
+              width: 44.w,
+              height: 44.h,
+              decoration: BoxDecoration(
+                color: colors.border.withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(14.r),
+              ),
+              child: Icon(
+                Icons.arrow_back_ios_new_rounded,
+                color: colors.onBackground,
+                size: 20.sp,
+              ),
             ),
           ),
         ),
@@ -410,6 +417,47 @@ class _PermissionRequestScreenState extends State<PermissionRequestScreen> {
     );
   }
 
+  Widget _buildPickerFormField<T>({
+    required BuildContext context,
+    required AppColorsExtension colors,
+    required GlobalKey<FormFieldState<T>> fieldKey,
+    required FormFieldValidator<T> validator,
+    required String hintText,
+    required String? value,
+    required VoidCallback onTap,
+    required IconData icon,
+  }) {
+    return FormField<T>(
+      key: fieldKey,
+      validator: validator,
+      builder: (FormFieldState<T> field) => Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          _buildClickableField(
+            context: context,
+            colors: colors,
+            hintText: hintText,
+            value: value,
+            onTap: onTap,
+            icon: icon,
+          ),
+          if (field.errorText != null)
+            Padding(
+              padding: EdgeInsets.only(top: 5.h),
+              child: Text(
+                field.errorText!,
+                style: FontStyles.sansRegular(
+                  context,
+                  fontSize: 12.sp,
+                  color: colors.error,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildClickableField({
     required BuildContext context,
     required AppColorsExtension colors,
@@ -418,32 +466,41 @@ class _PermissionRequestScreenState extends State<PermissionRequestScreen> {
     required VoidCallback onTap,
     required IconData icon,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14.r),
-      child: Container(
-        height: 54.h,
-        padding: EdgeInsets.symmetric(horizontal: 16.w),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(14.r),
-          border: Border.all(color: colors.border, width: 1),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: <Widget>[
-            Text(
-              value ?? hintText,
-              style: FontStyles.sansRegular(
-                context,
-                fontSize: 15.sp,
-                color: value != null
-                    ? colors.textPrimary
-                    : colors.textSecondary,
+    final BorderRadius borderRadius = BorderRadius.circular(14.r);
+    // The fill lives on the Material so the InkWell ripple paints above it.
+    return Material(
+      color: colors.surface,
+      borderRadius: borderRadius,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: borderRadius,
+        child: Container(
+          height: 54.h,
+          padding: EdgeInsets.symmetric(horizontal: 16.w),
+          decoration: BoxDecoration(
+            borderRadius: borderRadius,
+            border: Border.all(color: colors.border, width: 1),
+          ),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  value ?? hintText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: FontStyles.sansRegular(
+                    context,
+                    fontSize: 15.sp,
+                    color: value != null
+                        ? colors.textPrimary
+                        : colors.textSecondary,
+                  ),
+                ),
               ),
-            ),
-            Icon(icon, color: colors.textSecondary, size: 20.sp),
-          ],
+              SizedBox(width: 8.w),
+              Icon(icon, color: colors.textSecondary, size: 20.sp),
+            ],
+          ),
         ),
       ),
     );
@@ -455,6 +512,7 @@ class _PermissionRequestScreenState extends State<PermissionRequestScreen> {
     required TextEditingController controller,
     required String hint,
     required VoidCallback onChanged,
+    Key? fieldKey,
     String? Function(String?)? validator,
     int maxLines = 1,
     TextInputType? keyboardType,
@@ -466,6 +524,7 @@ class _PermissionRequestScreenState extends State<PermissionRequestScreen> {
         border: Border.all(color: colors.border, width: 1),
       ),
       child: TextFormField(
+        key: fieldKey,
         controller: controller,
         validator: validator,
         keyboardType: keyboardType,
@@ -575,6 +634,8 @@ class _PermissionRequestScreenState extends State<PermissionRequestScreen> {
     );
   }
 }
+
+int _minutesOfDay(TimeOfDay time) => time.hour * 60 + time.minute;
 
 String _dateString(DateTime date) =>
     '${date.year.toString().padLeft(4, '0')}-'

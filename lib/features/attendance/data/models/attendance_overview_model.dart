@@ -1,5 +1,5 @@
-import '../../domain/entities/attendance_delay_details_entity.dart';
 import '../../domain/entities/attendance_overview_entity.dart';
+import 'attendance_delay_details_model.dart';
 
 class AttendanceOverviewModel {
   const AttendanceOverviewModel(this.entity);
@@ -32,7 +32,7 @@ class AttendanceOverviewModel {
           formattedDelayTime: _str(summary['formatted_delay_time']),
           delayFormatted: _str(summary['delay_formatted']),
           delayDetails: summary['delay_details'] is Map
-              ? AttendanceDelayDetailsEntity.fromJson(
+              ? AttendanceDelayDetailsModel.fromJson(
                   Map<String, dynamic>.from(summary['delay_details'] as Map),
                 )
               : null,
@@ -86,7 +86,7 @@ AttendanceOverviewRecordEntity _record(Map<String, dynamic> json) {
     delayMinutes: _nullableInt(json['delay_minutes']),
     delayFormatted: _str(json['delay_formatted']),
     delayDetails: json['delay_details'] is Map
-        ? AttendanceDelayDetailsEntity.fromJson(
+        ? AttendanceDelayDetailsModel.fromJson(
             Map<String, dynamic>.from(json['delay_details'] as Map),
           )
         : null,

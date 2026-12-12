@@ -1,8 +1,10 @@
+import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
 
 import '../../theming/app_colors_extension.dart';
 import '../../theming/font_styles.dart';
+import 'date_range_input_dialog.dart';
 
 /// Shared date, time, and option pickers used by the app flows.
 ///
@@ -28,14 +30,14 @@ class AppPickerSheets {
           data: theme.copyWith(
             colorScheme: theme.colorScheme.copyWith(
               primary: pickerContext.colors.lapis,
-              onPrimary: pickerContext.colors.parchmentLight,
+              onPrimary: pickerContext.colors.onPrimary,
               surface: pickerContext.colors.parchmentLight,
               onSurface: pickerContext.colors.ink,
             ),
             datePickerTheme: theme.datePickerTheme.copyWith(
               backgroundColor: pickerContext.colors.parchmentLight,
               headerBackgroundColor: pickerContext.colors.lapis,
-              headerForegroundColor: pickerContext.colors.parchmentLight,
+              headerForegroundColor: pickerContext.colors.onPrimary,
               shape: RoundedRectangleBorder(
                 borderRadius: BorderRadius.circular(22.r),
               ),
@@ -48,20 +50,133 @@ class AppPickerSheets {
     );
   }
 
+  static Future<DateTimeRange?> showDateRange({
+    required BuildContext context,
+    required DateTime firstDate,
+    required DateTime lastDate,
+    DateTimeRange? initialDateRange,
+    Locale? locale,
+  }) async {
+    bool useManualInput = false;
+    DateTimeRange? currentRange = initialDateRange;
+
+    while (true) {
+      if (!context.mounted) return null;
+      if (!useManualInput) {
+        bool switchToManual = false;
+        final DateTimeRange? picked = await showDateRangePicker(
+          context: context,
+          locale: locale,
+          firstDate: firstDate,
+          lastDate: lastDate,
+          initialDateRange: currentRange,
+          initialEntryMode: DatePickerEntryMode.calendarOnly,
+          builder: (BuildContext pickerContext, Widget? child) {
+            final ThemeData theme = Theme.of(pickerContext);
+            final AppColorsExtension colors = pickerContext.colors;
+            return Theme(
+              data: theme.copyWith(
+                colorScheme: theme.colorScheme.copyWith(
+                  primary: colors.lapis,
+                  onPrimary: colors.onPrimary,
+                  surface: colors.parchmentLight,
+                  onSurface: colors.ink,
+                ),
+                datePickerTheme: theme.datePickerTheme.copyWith(
+                  backgroundColor: colors.parchmentLight,
+                  headerBackgroundColor: colors.lapis,
+                  headerForegroundColor: colors.onPrimary,
+                  todayBorder: BorderSide(color: colors.gold),
+                ),
+              ),
+              child: Column(
+                children: <Widget>[
+                  Expanded(child: child ?? const SizedBox.shrink()),
+                  Material(
+                    color: colors.parchmentLight,
+                    elevation: 4,
+                    child: SafeArea(
+                      top: false,
+                      child: Container(
+                        width: double.infinity,
+                        padding: EdgeInsets.symmetric(
+                          horizontal: 16.w,
+                          vertical: 8.h,
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border(top: BorderSide(color: colors.border)),
+                        ),
+                        child: TextButton.icon(
+                          key: const ValueKey<String>(
+                            'date-range-switch-to-manual',
+                          ),
+                          onPressed: () {
+                            switchToManual = true;
+                            Navigator.of(pickerContext).pop();
+                          },
+                          icon: Icon(
+                            Icons.edit_calendar_outlined,
+                            size: 18.r,
+                            color: colors.lapis,
+                          ),
+                          label: Text(
+                            'attendance.overview.enterDatesManually'.tr(),
+                            style: FontStyles.sansSemiBold(
+                              pickerContext,
+                              fontSize: 13.sp,
+                              color: colors.lapis,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        );
+        if (switchToManual) {
+          useManualInput = true;
+          continue;
+        }
+        return picked;
+      }
+
+      final DateRangeInputResult? manualResult =
+          await showDialog<DateRangeInputResult>(
+            context: context,
+            builder: (_) => DateRangeInputDialog(
+              firstDate: firstDate,
+              lastDate: lastDate,
+              initialDateRange: currentRange,
+            ),
+          );
+      if (manualResult == null) return null;
+      if (manualResult.switchToCalendar) {
+        useManualInput = false;
+        continue;
+      }
+      return manualResult.range;
+    }
+  }
+
   static Future<TimeOfDay?> showTime({
     required BuildContext context,
     required TimeOfDay initialTime,
+    String? title,
   }) {
     return showTimePicker(
       context: context,
       initialTime: initialTime,
+      helpText: title,
       builder: (BuildContext pickerContext, Widget? child) {
         final ThemeData theme = Theme.of(pickerContext);
         return Theme(
           data: theme.copyWith(
             colorScheme: theme.colorScheme.copyWith(
               primary: pickerContext.colors.lapis,
-              onPrimary: pickerContext.colors.parchmentLight,
+              onPrimary: pickerContext.colors.onPrimary,
               surface: pickerContext.colors.parchmentLight,
               onSurface: pickerContext.colors.ink,
             ),
@@ -212,7 +327,7 @@ class _AppOptionsSheet<T> extends StatelessWidget {
                           textAlign: TextAlign.start,
                           style: FontStyles.sansRegular(
                             context,
-                            fontSize: 9.5.sp,
+                            fontSize: 11.5.sp,
                             color: context.colors.inkSoft,
                           ),
                         ),
@@ -279,12 +394,12 @@ class _AppOptionsSheet<T> extends StatelessWidget {
                                       style: isArabic
                                           ? FontStyles.kufiMedium(
                                               context,
-                                              fontSize: 11.sp,
+                                              fontSize: 12.5.sp,
                                               color: foreground,
                                             )
                                           : FontStyles.sansMedium(
                                               context,
-                                              fontSize: 11.sp,
+                                              fontSize: 12.5.sp,
                                               color: foreground,
                                             ),
                                     ),
@@ -294,7 +409,7 @@ class _AppOptionsSheet<T> extends StatelessWidget {
                                         textAlign: TextAlign.start,
                                         style: FontStyles.sansRegular(
                                           context,
-                                          fontSize: 8.5.sp,
+                                          fontSize: 11.sp,
                                           color: selected
                                               ? context.colors.parchmentLight
                                                     .withValues(alpha: 0.85)

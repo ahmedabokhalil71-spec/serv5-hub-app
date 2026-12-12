@@ -77,7 +77,11 @@ class AttendanceOverviewSummaryCard extends StatelessWidget {
             SizedBox(height: 10.h),
             _SummaryPill(
               label: 'attendance.overview.workHours'.tr(),
-              value: '${workHours.toStringAsFixed(2)} h',
+              value: 'common.hoursShort'.tr(
+                namedArgs: <String, String>{
+                  'value': workHours.toStringAsFixed(2),
+                },
+              ),
               icon: Icons.schedule_rounded,
             ),
           ],

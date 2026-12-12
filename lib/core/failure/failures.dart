@@ -65,8 +65,14 @@ class ServerFailure extends Failure {
 
     if (exception.type == DioExceptionType.connectionTimeout ||
         exception.type == DioExceptionType.sendTimeout ||
-        exception.type == DioExceptionType.receiveTimeout ||
-        exception.type == DioExceptionType.connectionError) {
+        exception.type == DioExceptionType.receiveTimeout) {
+      return const ServerFailure(
+        'Request timed out. Please try again.',
+        errorCode: 'timeout_error',
+      );
+    }
+
+    if (exception.type == DioExceptionType.connectionError) {
       return const ServerFailure(
         'No Internet Connection',
         errorCode: 'network_error',
@@ -169,14 +175,31 @@ class ServerFailure extends Failure {
     }
 
     if (statusCode == 401) {
-      return UnauthorizedFailure(
-        exception.message ?? 'Unauthorized',
-        statusCode: 401,
+      return const UnauthorizedFailure('Unauthorized', statusCode: 401);
+    }
+
+    if (statusCode != null && statusCode >= 500) {
+      return ServerFailure(
+        'Server is temporarily unavailable. Please try again.',
+        statusCode: statusCode,
       );
     }
 
+    if (statusCode == 404) {
+      return const ServerFailure(
+        'Requested resource was not found.',
+        statusCode: 404,
+      );
+    }
+
+    final String? rawMessage = exception.message?.trim();
+    final bool isDioBoilerplate =
+        rawMessage == null ||
+        rawMessage.isEmpty ||
+        rawMessage.startsWith('This exception was thrown because');
+
     return ServerFailure(
-      exception.message ?? 'Network request failed',
+      isDioBoilerplate ? 'Network request failed' : rawMessage,
       statusCode: statusCode,
     );
   }

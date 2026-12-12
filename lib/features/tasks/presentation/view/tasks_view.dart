@@ -4,14 +4,11 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
 
 import '../../../../core/di/service_locator.dart';
-import '../../../../core/network/auth_session_manager.dart';
 import '../../../../core/navigation/app_routes.dart';
 import '../../../../core/navigation/navigation_context_extension.dart';
 import '../../../../core/theming/app_colors_extension.dart';
 import '../../../../core/theming/font_styles.dart';
 import '../../domain/entities/task_entity.dart';
-import '../../../auth/data/models/current_user_model.dart';
-import '../../../auth/domain/entities/current_user.dart';
 import '../manager/tasks_cubit.dart';
 import '../manager/tasks_state.dart';
 import 'widgets/task_card.dart';
@@ -56,7 +53,11 @@ class _TasksContent extends StatelessWidget {
               );
           },
           builder: (BuildContext context, TasksState state) {
-            if (state.isLoading && state.tasks.isEmpty) {
+            if (state.isLoading &&
+                state.tasks.isEmpty &&
+                state.search.isEmpty &&
+                state.filter == TaskFilter.all &&
+                state.priorityFilter == TaskPriorityFilter.all) {
               return const Center(child: CircularProgressIndicator());
             }
             if (state.errorMessage != null && state.tasks.isEmpty) {
@@ -93,7 +94,7 @@ class _TasksContent extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     _TasksHeader(
-                      showAdd: _canCreateTasks(),
+                      showAdd: state.canCreateTasks,
                       onAddPressed: () => _showCreateTask(context),
                     ),
                     SizedBox(height: 24.h),
@@ -119,12 +120,13 @@ class _TasksContent extends StatelessWidget {
                     ),
                     SizedBox(height: 16.h),
                     _TaskSearchField(
+                      initialValue: state.search,
                       onSubmitted: context.read<TasksCubit>().setSearch,
                     ),
                     SizedBox(height: 8.h),
                     _TaskFilters(
                       selectedFilter: state.filter,
-                      taskCount: state.openCount,
+                      taskCount: state.allCount,
                       onSelected: context.read<TasksCubit>().selectFilter,
                     ),
                     SizedBox(height: 8.h),
@@ -134,6 +136,14 @@ class _TasksContent extends StatelessWidget {
                           .read<TasksCubit>()
                           .selectPriorityFilter,
                     ),
+                    if (state.isLoading) ...<Widget>[
+                      SizedBox(height: 10.h),
+                      LinearProgressIndicator(
+                        minHeight: 2.5.h,
+                        color: colors.primary,
+                        backgroundColor: colors.progressTrack,
+                      ),
+                    ],
                     SizedBox(height: 14.h),
                     if (state.visibleTasks.isEmpty)
                       _EmptyTasksMessage()
@@ -182,11 +192,13 @@ class _TasksContent extends StatelessWidget {
   }
 
   Future<void> _openTask(BuildContext context, TaskEntity task) async {
-    await context.pushNamed(
+    final Object? changed = await context.pushNamed(
       AppRoutes.taskDetailsName,
       pathParameters: <String, String>{'taskId': task.id},
     );
-    if (context.mounted) await context.read<TasksCubit>().loadTasks();
+    if (changed == true && context.mounted) {
+      await context.read<TasksCubit>().loadTasks();
+    }
   }
 
   Future<void> _showCreateTask(BuildContext context) async {
@@ -202,22 +214,6 @@ class _TasksContent extends StatelessWidget {
     ScaffoldMessenger.of(context)
       ..hideCurrentSnackBar()
       ..showSnackBar(SnackBar(content: Text('tasks.taskCreated'.tr())));
-  }
-
-  bool _canCreateTasks() {
-    final AuthSessionManager? sessionManager =
-        getIt.isRegistered<AuthSessionManager>()
-        ? getIt<AuthSessionManager>()
-        : null;
-    if (sessionManager == null) return false;
-    final Map<String, dynamic>? userJson = sessionManager.cachedUserJson;
-    if (userJson == null) return false;
-    try {
-      final CurrentUser user = CurrentUserModel.fromJson(userJson);
-      return user.permissions['can_create_task'] == true;
-    } on FormatException {
-      return false;
-    }
   }
 }
 
@@ -344,16 +340,45 @@ class _TaskSummaryCard extends StatelessWidget {
   }
 }
 
-class _TaskSearchField extends StatelessWidget {
-  const _TaskSearchField({required this.onSubmitted});
+class _TaskSearchField extends StatefulWidget {
+  const _TaskSearchField({
+    required this.initialValue,
+    required this.onSubmitted,
+  });
 
+  final String initialValue;
   final ValueChanged<String> onSubmitted;
+
+  @override
+  State<_TaskSearchField> createState() => _TaskSearchFieldState();
+}
+
+class _TaskSearchFieldState extends State<_TaskSearchField> {
+  late final TextEditingController _controller = TextEditingController(
+    text: widget.initialValue,
+  );
+
+  @override
+  void didUpdateWidget(covariant _TaskSearchField oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialValue != oldWidget.initialValue &&
+        widget.initialValue != _controller.text.trim()) {
+      _controller.text = widget.initialValue;
+    }
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
     return TextField(
       key: const ValueKey<String>('task-search-field'),
-      onSubmitted: onSubmitted,
+      controller: _controller,
+      onSubmitted: widget.onSubmitted,
       textInputAction: TextInputAction.search,
       decoration: InputDecoration(
         hintText: 'tasks.searchHint'.tr(),
@@ -386,32 +411,36 @@ class _TaskPriorityFilters extends StatelessWidget {
 
           return Padding(
             padding: EdgeInsetsDirectional.only(end: 7.w),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                key: ValueKey<String>('task-priority-filter-${filter.name}'),
-                onTap: () => onSelected(filter),
-                borderRadius: BorderRadius.circular(14.r),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 13.w,
-                    vertical: 10.h,
-                  ),
-                  decoration: BoxDecoration(
-                    color: selected ? colors.aiTint : colors.surface,
-                    borderRadius: BorderRadius.circular(14.r),
-                    border: Border.all(
-                      color: selected ? colors.selectedTint : colors.border,
-                      width: selected ? 1.2 : 1,
+            child: Semantics(
+              button: true,
+              selected: selected,
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  key: ValueKey<String>('task-priority-filter-${filter.name}'),
+                  onTap: () => onSelected(filter),
+                  borderRadius: BorderRadius.circular(14.r),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 13.w,
+                      vertical: 10.h,
                     ),
-                  ),
-                  child: Text(
-                    label,
-                    style: FontStyles.sansBold(
-                      context,
-                      fontSize: 11.5.sp,
-                      color: selected ? colors.primary : colors.textSecondary,
+                    decoration: BoxDecoration(
+                      color: selected ? colors.aiTint : colors.surface,
+                      borderRadius: BorderRadius.circular(14.r),
+                      border: Border.all(
+                        color: selected ? colors.selectedTint : colors.border,
+                        width: selected ? 1.2 : 1,
+                      ),
+                    ),
+                    child: Text(
+                      label,
+                      style: FontStyles.sansBold(
+                        context,
+                        fontSize: 11.5.sp,
+                        color: selected ? colors.primary : colors.textSecondary,
+                      ),
                     ),
                   ),
                 ),
@@ -451,32 +480,36 @@ class _TaskFilters extends StatelessWidget {
 
           return Padding(
             padding: EdgeInsetsDirectional.only(end: 7.w),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                key: ValueKey<String>('task-filter-${filter.name}'),
-                onTap: () => onSelected(filter),
-                borderRadius: BorderRadius.circular(14.r),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  padding: EdgeInsets.symmetric(
-                    horizontal: 13.w,
-                    vertical: 10.h,
-                  ),
-                  decoration: BoxDecoration(
-                    color: selected ? colors.aiTint : colors.surface,
-                    borderRadius: BorderRadius.circular(14.r),
-                    border: Border.all(
-                      color: selected ? colors.selectedTint : colors.border,
-                      width: selected ? 1.2 : 1,
+            child: Semantics(
+              button: true,
+              selected: selected,
+              child: Material(
+                color: Colors.transparent,
+                child: InkWell(
+                  key: ValueKey<String>('task-filter-${filter.name}'),
+                  onTap: () => onSelected(filter),
+                  borderRadius: BorderRadius.circular(14.r),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: EdgeInsets.symmetric(
+                      horizontal: 13.w,
+                      vertical: 10.h,
                     ),
-                  ),
-                  child: Text(
-                    label,
-                    style: FontStyles.sansBold(
-                      context,
-                      fontSize: 11.5.sp,
-                      color: selected ? colors.primary : colors.textSecondary,
+                    decoration: BoxDecoration(
+                      color: selected ? colors.aiTint : colors.surface,
+                      borderRadius: BorderRadius.circular(14.r),
+                      border: Border.all(
+                        color: selected ? colors.selectedTint : colors.border,
+                        width: selected ? 1.2 : 1,
+                      ),
+                    ),
+                    child: Text(
+                      label,
+                      style: FontStyles.sansBold(
+                        context,
+                        fontSize: 11.5.sp,
+                        color: selected ? colors.primary : colors.textSecondary,
+                      ),
                     ),
                   ),
                 ),

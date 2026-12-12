@@ -39,7 +39,9 @@ final class AuthUserFailure extends AuthFailure {
 }
 
 final class AuthLoggingOut extends AuthState {
-  const AuthLoggingOut();
+  const AuthLoggingOut({this.user});
+
+  final CurrentUser? user;
 }
 
 final class AuthLoggedOut extends AuthState {
@@ -53,5 +55,6 @@ final class AuthLogoutFailure extends AuthFailure {
 CurrentUser? userFromAuthState(AuthState state) => switch (state) {
   AuthUserLoaded(:final CurrentUser user) => user,
   AuthUserFailure(:final CurrentUser? user) => user,
+  AuthLoggingOut(:final CurrentUser? user) => user,
   _ => null,
 };

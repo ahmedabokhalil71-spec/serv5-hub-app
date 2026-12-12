@@ -1,6 +1,7 @@
 import 'package:get_it/get_it.dart';
 import 'package:serv5_hub/core/network/api_service.dart';
 import 'package:serv5_hub/core/network/auth_session_manager.dart';
+import 'package:serv5_hub/core/network/tocken_storage_service.dart';
 import 'package:serv5_hub/core/services/persistent_device_id_service.dart';
 import 'package:serv5_hub/core/theming/theme_cubit.dart';
 import 'package:serv5_hub/core/theming/theme_service.dart';
@@ -85,7 +86,12 @@ void ensureThemeDependencies({SharedPrefsHelper? prefs}) {
 void registerAuthDependencies() {
   if (!getIt.isRegistered<PersistentDeviceIdService>()) {
     getIt.registerLazySingleton<PersistentDeviceIdService>(
-      () => PersistentDeviceIdService(getIt<SharedPrefsHelper>()),
+      () => PersistentDeviceIdService(
+        getIt<SharedPrefsHelper>(),
+        tokenStorage: getIt.isRegistered<TokenStorageService>()
+            ? getIt<TokenStorageService>()
+            : null,
+      ),
     );
   }
   if (!getIt.isRegistered<AuthRemoteDataSource>()) {
@@ -148,7 +154,12 @@ void ensureAttendanceDependencies() {
   }
   if (!getIt.isRegistered<AttendanceOverviewCubit>()) {
     getIt.registerFactory<AttendanceOverviewCubit>(
-      () => AttendanceOverviewCubit(getIt<GetAttendanceOverviewUseCase>()),
+      () => AttendanceOverviewCubit(
+        getIt<GetAttendanceOverviewUseCase>(),
+        sessionManager: getIt.isRegistered<AuthSessionManager>()
+            ? getIt<AuthSessionManager>()
+            : null,
+      ),
     );
   }
   if (!getIt.isRegistered<AbsencesRemoteDataSource>()) {
@@ -170,17 +181,24 @@ void ensureAttendanceDependencies() {
     getIt.registerFactory<AbsencesCubit>(
       () => AbsencesCubit(
         getAbsencesUseCase: getIt<GetAbsencesUseCase>(),
-        sessionManager: getIt<AuthSessionManager>(),
+        sessionManager: getIt.isRegistered<AuthSessionManager>()
+            ? getIt<AuthSessionManager>()
+            : null,
       ),
     );
   }
-  if (!getIt.isRegistered<PersistentDeviceIdService>() &&
-      getIt.isRegistered<SharedPrefsHelper>()) {
-    getIt.registerLazySingleton<PersistentDeviceIdService>(
-      () => PersistentDeviceIdService(getIt<SharedPrefsHelper>()),
-    );
-  }
   if (!getIt.isRegistered<AttendanceDeviceService>()) {
+    if (!getIt.isRegistered<PersistentDeviceIdService>() &&
+        getIt.isRegistered<SharedPrefsHelper>()) {
+      getIt.registerLazySingleton<PersistentDeviceIdService>(
+        () => PersistentDeviceIdService(
+          getIt<SharedPrefsHelper>(),
+          tokenStorage: getIt.isRegistered<TokenStorageService>()
+              ? getIt<TokenStorageService>()
+              : null,
+        ),
+      );
+    }
     getIt.registerLazySingleton<AttendanceDeviceService>(
       () => AttendanceDeviceServiceImpl(
         persistentDeviceIdService:
@@ -221,7 +239,9 @@ void ensureAttendanceDependencies() {
         getEarlyCheckoutRequestsUseCase:
             getIt<GetEarlyCheckoutRequestsUseCase>(),
         decideEarlyCheckoutUseCase: getIt<DecideEarlyCheckoutUseCase>(),
-        sessionManager: getIt<AuthSessionManager>(),
+        sessionManager: getIt.isRegistered<AuthSessionManager>()
+            ? getIt<AuthSessionManager>()
+            : null,
       ),
     );
   }
@@ -381,6 +401,9 @@ void ensureTasksDependencies() {
       () => TasksCubit(
         getTasksUseCase: getIt<GetTasksUseCase>(),
         createTaskUseCase: getIt<CreateTaskUseCase>(),
+        canCreateTasksResolver: () => getIt.isRegistered<AuthSessionManager>()
+            ? getIt<AuthSessionManager>().hasPermission('can_create_task')
+            : false,
       ),
     );
   }

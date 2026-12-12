@@ -11,17 +11,23 @@ class EarlyCheckoutRequestsCubit extends Cubit<EarlyCheckoutRequestsState> {
   EarlyCheckoutRequestsCubit({
     required this._getEarlyCheckoutRequestsUseCase,
     required this._decideEarlyCheckoutUseCase,
-    required this._sessionManager,
+    this._sessionManager,
   }) : super(const EarlyCheckoutRequestsState());
 
   final GetEarlyCheckoutRequestsUseCase _getEarlyCheckoutRequestsUseCase;
   final DecideEarlyCheckoutUseCase _decideEarlyCheckoutUseCase;
-  final AuthSessionManager _sessionManager;
-  bool _isLoading = false;
+  final AuthSessionManager? _sessionManager;
+  int _loadRequestId = 0;
+
+  bool get hasSuperAdminAccess {
+    final AuthSessionManager? session = _sessionManager;
+    if (session == null) return true;
+    return session.isAuthenticated &&
+        AuthSessionManager.isSuperAdminRole(session.userRole);
+  }
 
   Future<void> load({required String languageCode, String? status}) async {
-    if (_isLoading) return;
-    _isLoading = true;
+    final int requestId = ++_loadRequestId;
     final String effectiveStatus = status ?? state.statusFilter;
     emit(
       state.copyWith(
@@ -33,43 +39,33 @@ class EarlyCheckoutRequestsCubit extends Cubit<EarlyCheckoutRequestsState> {
         clearFeedback: true,
       ),
     );
-    try {
-      final result = await _getEarlyCheckoutRequestsUseCase(
-        status: effectiveStatus,
-        languageCode: languageCode,
-      );
-      if (isClosed) return;
-      await result.fold<Future<void>>(
-        (Failure failure) async {
-          final bool unauthorized =
-              failure.statusCode == 401 ||
-              failure.errorCode == 'unauthenticated';
-          final bool forbidden =
-              failure.statusCode == 403 ||
-              failure.errorCode?.toUpperCase() == 'FORBIDDEN';
-          if (unauthorized) {
-            await _sessionManager.clearSession(expired: true);
-          }
-          if (!isClosed) {
-            emit(
-              state.copyWith(
-                isLoading: false,
-                errorMessage: failure.errorMessage,
-                isUnauthorized: unauthorized,
-                isForbidden: forbidden,
-              ),
-            );
-          }
-        },
-        (List<EarlyCheckoutRequestEntity> items) async {
-          emit(
-            state.copyWith(requests: items, isLoading: false, clearError: true),
-          );
-        },
-      );
-    } finally {
-      _isLoading = false;
-    }
+    final result = await _getEarlyCheckoutRequestsUseCase(
+      status: effectiveStatus,
+      languageCode: languageCode,
+    );
+    if (isClosed || requestId != _loadRequestId) return;
+    result.fold(
+      (Failure failure) {
+        final bool unauthorized =
+            failure.statusCode == 401 || failure.errorCode == 'unauthenticated';
+        final bool forbidden =
+            failure.statusCode == 403 ||
+            failure.errorCode?.toUpperCase() == 'FORBIDDEN';
+        emit(
+          state.copyWith(
+            isLoading: false,
+            errorMessage: failure.errorMessage,
+            isUnauthorized: unauthorized,
+            isForbidden: forbidden,
+          ),
+        );
+      },
+      (List<EarlyCheckoutRequestEntity> items) {
+        emit(
+          state.copyWith(requests: items, isLoading: false, clearError: true),
+        );
+      },
+    );
   }
 
   Future<bool> decide({
@@ -95,13 +91,10 @@ class EarlyCheckoutRequestsCubit extends Cubit<EarlyCheckoutRequestsState> {
     );
     if (isClosed) return false;
 
-    final bool succeeded = await result.fold<Future<bool>>(
-      (Failure failure) async {
+    final bool succeeded = result.fold(
+      (Failure failure) {
         final bool unauthorized =
             failure.statusCode == 401 || failure.errorCode == 'unauthenticated';
-        if (unauthorized) {
-          await _sessionManager.clearSession(expired: true);
-        }
         if (!isClosed) {
           emit(
             state.copyWith(
@@ -114,7 +107,7 @@ class EarlyCheckoutRequestsCubit extends Cubit<EarlyCheckoutRequestsState> {
         }
         return false;
       },
-      (EarlyCheckoutActionResultEntity actionResult) async {
+      (EarlyCheckoutActionResultEntity actionResult) {
         emit(
           state.copyWith(
             clearProcessingAttendanceId: true,

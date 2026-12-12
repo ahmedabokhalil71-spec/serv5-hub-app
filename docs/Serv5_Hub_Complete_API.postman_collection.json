@@ -80,7 +80,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"identifier\": \"admin@serv5.com\",\n  \"password\": \"password123\",\n  \"remember_me\": true,\n  \"device_id\": \"DEVICE-ANDROID-UUID-9988\"\n}"
+              "raw": "{\n  \"identifier\": \"{{auth_identifier}}\",\n  \"password\": \"{{auth_password}}\",\n  \"remember_me\": true,\n  \"device_id\": \"DEVICE-ANDROID-UUID-9988\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/auth/login",
@@ -111,7 +111,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"name\": \"\\u0623\\u062d\\u0645\\u062f \\u0645\\u062d\\u0645\\u0648\\u062f\",\n  \"email\": \"ahmed.mahmoud@serv5group.com\",\n  \"password\": \"password123\",\n  \"password_confirmation\": \"password123\",\n  \"company_id\": 1,\n  \"branch_id\": 1,\n  \"device_id\": \"DEVICE-ANDROID-UUID-9988\"\n}"
+              "raw": "{\n  \"name\": \"\\u0623\\u062d\\u0645\\u062f \\u0645\\u062d\\u0645\\u0648\\u062f\",\n  \"email\": \"ahmed.mahmoud@serv5group.com\",\n  \"password\": \"{{auth_password}}\",\n  \"password_confirmation\": \"password123\",\n  \"company_id\": 1,\n  \"branch_id\": 1,\n  \"device_id\": \"DEVICE-ANDROID-UUID-9988\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/auth/register",
@@ -233,7 +233,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"token\": \"TOKEN_FROM_EMAIL\",\n  \"email\": \"employee@serv5group.com\",\n  \"password\": \"newpassword123\",\n  \"password_confirmation\": \"newpassword123\"\n}"
+              "raw": "{\n  \"token\": \"TOKEN_FROM_EMAIL\",\n  \"email\": \"employee@serv5group.com\",\n  \"password\": \"{{auth_password}}\",\n  \"password_confirmation\": \"newpassword123\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/auth/reset-password",
@@ -305,7 +305,7 @@
             ],
             "body": {
               "mode": "raw",
-              "raw": "{\n  \"password\": \"password123\"\n}"
+              "raw": "{\n  \"password\": \"{{auth_password}}\"\n}"
             },
             "url": {
               "raw": "{{baseUrl}}/auth/account",

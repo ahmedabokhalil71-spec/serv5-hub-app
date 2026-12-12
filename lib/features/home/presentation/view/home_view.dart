@@ -21,8 +21,33 @@ import '../manager/home_state.dart';
 import 'widgets/home_header.dart';
 import 'widgets/priorities_section.dart';
 
-class HomeView extends StatelessWidget {
+class HomeView extends StatefulWidget {
   const HomeView({super.key});
+
+  @override
+  State<HomeView> createState() => _HomeViewState();
+}
+
+class _HomeViewState extends State<HomeView> {
+  AppLifecycleListener? _lifecycleListener;
+
+  @override
+  void initState() {
+    super.initState();
+    _lifecycleListener = AppLifecycleListener(
+      onResume: () {
+        if (!mounted) return;
+        context.read<HomeCubit>().refreshGreeting();
+        context.read<CheckInCubit>().loadTodayAttendance();
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _lifecycleListener?.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -59,16 +84,21 @@ class HomeView extends StatelessWidget {
       },
       builder: (BuildContext context, CheckInState checkInState) {
         return BlocBuilder<HomeCubit, HomeState>(
+          buildWhen: (HomeState previous, HomeState current) =>
+              previous.hasAttendance != current.hasAttendance ||
+              previous.isCheckedIn != current.isCheckedIn ||
+              previous.checkInTime != current.checkInTime ||
+              previous.checkOutTime != current.checkOutTime ||
+              previous.attendanceRecord != current.attendanceRecord ||
+              previous.userName != current.userName ||
+              previous.greetingPeriod != current.greetingPeriod ||
+              previous.effectiveCanCheckOut != current.effectiveCanCheckOut,
           builder: (BuildContext context, HomeState state) {
             final attendance = state.attendanceRecord;
             final String languageCode = context.locale.languageCode;
             final String? formattedDate = attendance?.localizedFormattedDate(
               languageCode,
             );
-            final bool canCheckOut = attendance?.canCheckOut ?? false;
-            final String? checkoutMessage = state.isCheckedIn
-                ? _checkoutMessage(attendance)
-                : null;
             final bool isLoading =
                 checkInState is AttendanceLoading ||
                 checkInState is CheckInSubmitting ||
@@ -108,26 +138,54 @@ class HomeView extends StatelessWidget {
                           formattedDate: formattedDate,
                         ),
                         SizedBox(height: 12.h),
-                        AttendanceCard(
-                          isCheckedIn: state.isCheckedIn,
-                          isCheckedOut: state.isCheckedOut,
-                          isLoading: isLoading,
-                          loadingLabelKey: loadingLabelKey,
-                          canTakeAction: isReady,
-                          workingDuration: state.workingDuration,
-                          onAttendancePressed: () => _handleAttendancePressed(
-                            context,
-                            isCheckedIn: state.isCheckedIn,
-                            canCheckOut: canCheckOut,
-                            checkoutReason: attendance?.checkoutReason,
-                            checkoutMessage: checkoutMessage,
-                          ),
-                          checkInTime: state.checkInTime,
-                          checkOutTime: state.checkOutTime,
-                          branchName: attendance?.branch?.name,
-                          isEarlyCheckoutApproved:
-                              attendance?.isEarlyCheckoutApproved ?? false,
-                          earlyCheckoutStatus: attendance?.earlyCheckoutStatus,
+                        BlocSelector<HomeCubit, HomeState, Duration>(
+                          selector: (HomeState homeState) =>
+                              homeState.workingDuration,
+                          builder:
+                              (BuildContext context, Duration workingDuration) {
+                                return AttendanceCard(
+                                  isCheckedIn: state.isCheckedIn,
+                                  isCheckedOut: state.isCheckedOut,
+                                  isLoading: isLoading,
+                                  loadingLabelKey: loadingLabelKey,
+                                  canTakeAction: isReady,
+                                  workingDuration: workingDuration,
+                                  onAttendancePressed: () {
+                                    final HomeState latestHomeState = context
+                                        .read<HomeCubit>()
+                                        .state;
+                                    final AttendanceEntity? latestAttendance =
+                                        latestHomeState.attendanceRecord;
+                                    _handleAttendancePressed(
+                                      context,
+                                      isCheckedIn: latestHomeState.isCheckedIn,
+                                      canCheckOut:
+                                          latestHomeState.effectiveCanCheckOut,
+                                      checkoutReason:
+                                          latestAttendance?.checkoutReason,
+                                      earlyCheckoutStatus:
+                                          latestAttendance?.earlyCheckoutStatus,
+                                      checkoutMessage:
+                                          latestHomeState.isCheckedIn
+                                          ? _checkoutMessage(
+                                              latestAttendance,
+                                              liveRemainingSeconds:
+                                                  latestHomeState
+                                                      .liveRemainingSeconds,
+                                            )
+                                          : null,
+                                    );
+                                  },
+                                  checkInTime: state.checkInTime,
+                                  checkOutTime: state.checkOutTime,
+                                  branchName: attendance?.branch?.name,
+                                  isEarlyCheckoutApproved:
+                                      attendance?.isEarlyCheckoutApproved ??
+                                      false,
+                                  earlyCheckoutStatus:
+                                      attendance?.earlyCheckoutStatus,
+                                );
+                              },
                         ),
                         SizedBox(height: 12.h),
                         AppButton(
@@ -181,28 +239,45 @@ class HomeView extends StatelessWidget {
                           branchLatitude: attendance?.branch?.latitude,
                           branchLongitude: attendance?.branch?.longitude,
                           branchRadiusMeters: attendance?.branch?.radiusMeters,
-                          onTap: () => context.pushNamed(
-                            AppRoutes.attendanceDetailsName,
-                            queryParameters: <String, dynamic>{
-                              'checkedIn': state.isCheckedIn.toString(),
-                              if (state.checkInTime != null)
-                                'checkIn': state
-                                    .checkInTime!
-                                    .millisecondsSinceEpoch
+                          onTap: () {
+                            final Duration currentDuration = context
+                                .read<HomeCubit>()
+                                .state
+                                .workingDuration;
+                            context.pushNamed(
+                              AppRoutes.attendanceDetailsName,
+                              queryParameters: <String, dynamic>{
+                                'checkedIn': state.isCheckedIn.toString(),
+                                if (state.checkInTime != null)
+                                  'checkIn': state
+                                      .checkInTime!
+                                      .millisecondsSinceEpoch
+                                      .toString(),
+                                if (state.checkOutTime != null)
+                                  'checkOut': state
+                                      .checkOutTime!
+                                      .millisecondsSinceEpoch
+                                      .toString(),
+                                'duration': currentDuration.inSeconds
                                     .toString(),
-                              if (state.checkOutTime != null)
-                                'checkOut': state
-                                    .checkOutTime!
-                                    .millisecondsSinceEpoch
-                                    .toString(),
-                              'duration': state.workingDuration.inSeconds
-                                  .toString(),
-                              'formattedDate': ?formattedDate,
-                            },
-                          ),
+                                'formattedDate': ?formattedDate,
+                                if (attendance?.statusLabel != null &&
+                                    attendance!.statusLabel!.trim().isNotEmpty)
+                                  'statusLabel': attendance.statusLabel!.trim(),
+                                if (attendance?.delayMinutes != null)
+                                  'delayMinutes': attendance!.delayMinutes!
+                                      .toString(),
+                              },
+                            );
+                          },
                         ),
                         SizedBox(height: 16.h),
-                        const PrioritiesSection(),
+                        PrioritiesSection(
+                          onViewTasks: () =>
+                              context.goNamed(AppRoutes.tasksName),
+                          onReviewRequests: () =>
+                              context.goNamed(AppRoutes.requestsName),
+                        ),
                       ],
                     ),
                   ),
@@ -215,14 +290,17 @@ class HomeView extends StatelessWidget {
     );
   }
 
-  static String? _checkoutMessage(AttendanceEntity? attendance) {
+  static String? _checkoutMessage(
+    AttendanceEntity? attendance, {
+    int? liveRemainingSeconds,
+  }) {
     return switch (attendance?.checkoutReason) {
       'not_checked_in' => 'home.checkoutReasons.notCheckedIn'.tr(),
       'already_checked_out' => 'home.checkoutReasons.alreadyCheckedOut'.tr(),
       'super_admin_approved_early_checkout' =>
         'home.checkoutReasons.earlyCheckoutApproved'.tr(),
       'minimum_work_duration_not_completed' => _minimumDurationMessage(
-        remainingSeconds: attendance?.remainingSeconds,
+        remainingSeconds: liveRemainingSeconds ?? attendance?.remainingSeconds,
         eligibleAt: attendance?.checkoutEligibleAt,
       ),
       _ => null,
@@ -273,6 +351,7 @@ class HomeView extends StatelessWidget {
     required bool isCheckedIn,
     required bool canCheckOut,
     required String? checkoutReason,
+    required String? earlyCheckoutStatus,
     required String? checkoutMessage,
   }) async {
     final CheckInCubit cubit = context.read<CheckInCubit>();
@@ -282,8 +361,16 @@ class HomeView extends StatelessWidget {
     }
 
     if (!canCheckOut) {
+      final String? normalizedEarlyStatus = earlyCheckoutStatus
+          ?.trim()
+          .toLowerCase();
+      final bool hasPendingEarlyRequest =
+          normalizedEarlyStatus == 'pending' ||
+          normalizedEarlyStatus == 'requested' ||
+          normalizedEarlyStatus == 'waiting';
       final bool allowEarlyRequest =
-          checkoutReason == 'minimum_work_duration_not_completed';
+          checkoutReason == 'minimum_work_duration_not_completed' &&
+          !hasPendingEarlyRequest;
       final bool? requestEarly = await showDialog<bool>(
         context: context,
         builder: (BuildContext dialogContext) => AlertDialog(

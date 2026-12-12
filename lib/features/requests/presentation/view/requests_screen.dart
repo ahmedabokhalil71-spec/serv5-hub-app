@@ -42,15 +42,29 @@ class _RequestsScreenView extends StatelessWidget {
       backgroundColor: colors.background,
       body: SafeArea(
         bottom: false,
-        child: BlocBuilder<RequestsCubit, RequestsState>(
+        child: BlocConsumer<RequestsCubit, RequestsState>(
+          listenWhen: (RequestsState previous, RequestsState current) =>
+              current.page != null &&
+              current.errorMessage != null &&
+              previous.errorMessage != current.errorMessage,
+          listener: (BuildContext context, RequestsState state) {
+            final String? error = state.errorMessage;
+            if (error != null && error.trim().isNotEmpty) {
+              ScaffoldMessenger.maybeOf(context)
+                ?..hideCurrentSnackBar()
+                ..showSnackBar(SnackBar(content: Text(error)));
+            }
+          },
           builder: (BuildContext context, RequestsState state) {
             if (state.isInitialLoading) {
               return const CustomCircleProgressIndicator();
             }
-            if (state.errorMessage != null) {
+            if (state.errorMessage != null && state.page == null) {
               return CustomErrorWidget(
                 errorMessage: state.errorMessage,
-                onRetry: cubit.loadRequests,
+                onRetry: () => cubit.loadRequests(
+                  languageCode: context.locale.languageCode,
+                ),
               );
             }
 

@@ -3,10 +3,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
 
-import '../../../../core/di/service_locator.dart';
 import '../../../../core/navigation/app_routes.dart';
 import '../../../../core/navigation/navigation_context_extension.dart';
-import '../../../../core/network/auth_session_manager.dart';
 import '../manager/attendance_details_cubit.dart';
 import '../manager/attendance_details_state.dart';
 import 'widgets/history_absences_entry.dart';
@@ -70,6 +68,8 @@ class AttendanceDetailsView extends StatelessWidget {
           isCheckedIn: state.isCheckedIn,
           workingDuration: state.workingDuration,
           formattedDate: state.formattedDate,
+          statusLabel: state.statusLabel,
+          delayMinutes: state.delayMinutes,
         ),
         SizedBox(height: 16.h),
         AttendanceSectionTitle(title: 'attendance.todaysAttendance'.tr()),
@@ -78,6 +78,7 @@ class AttendanceDetailsView extends StatelessWidget {
           checkInTime: state.checkInTime,
           checkOutTime: state.checkOutTime,
           isCheckedIn: state.isCheckedIn,
+          statusLabel: state.statusLabel,
         ),
         SizedBox(height: 18.h),
         AttendanceSectionTitle(title: 'attendance.timeline'.tr()),
@@ -99,16 +100,25 @@ class AttendanceDetailsView extends StatelessWidget {
     AttendanceDetailsCubit cubit,
     String languageCode,
   ) {
+    final String? effectiveRole = state.isAuthenticated ? state.userRole : null;
+    final bool showAdminEntries =
+        AttendanceOverviewEntry.isVisibleForRole(effectiveRole) ||
+        HistoryAbsencesEntry.isVisibleForRole(effectiveRole) ||
+        EarlyCheckoutRequestsEntry.isVisibleForRole(effectiveRole);
     return Column(
       key: const ValueKey<String>('attendance-history'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        if (getIt.isRegistered<AuthSessionManager>()) ...<Widget>[
-          const AttendanceOverviewEntry(),
+        if (showAdminEntries) ...<Widget>[
+          AttendanceOverviewEntry(role: effectiveRole),
           SizedBox(height: 10.h),
-          const HistoryAbsencesEntry(),
-          SizedBox(height: 10.h),
-          const EarlyCheckoutRequestsEntry(),
+          HistoryAbsencesEntry(role: effectiveRole),
+          if (EarlyCheckoutRequestsEntry.isVisibleForRole(
+            effectiveRole,
+          )) ...<Widget>[
+            SizedBox(height: 10.h),
+            EarlyCheckoutRequestsEntry(role: effectiveRole),
+          ],
           SizedBox(height: 14.h),
         ],
         AttendanceSectionTitle(title: 'attendance.pastAttendance'.tr()),

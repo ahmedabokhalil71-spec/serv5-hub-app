@@ -33,8 +33,8 @@ abstract class AppColors {
   static const Color iconColor = brandNavy;
   static const Color buttonColor = primary;
   static const Color disabledColor = border;
-  static const Color error = warning;
-  static const Color success = textSecondary;
+  static const Color error = Color(0xFFB42318);
+  static const Color success = Color(0xFF1F7A4C);
 
   // Legacy aliases.
   static const Color lapis = primary;

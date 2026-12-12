@@ -59,7 +59,7 @@ class TaskDetailsCubit extends Cubit<TaskDetailsState> {
 
     await loadTask(current.id);
     if (isClosed) return null;
-    emit(state.copyWith(isSaving: false));
+    emit(state.copyWith(isSaving: false, hasChanged: true));
     return state.task;
   }
 }

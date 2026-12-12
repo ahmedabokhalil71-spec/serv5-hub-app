@@ -325,20 +325,24 @@ class _LeaveRequestScreenState extends State<LeaveRequestScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.center,
       children: <Widget>[
-        InkWell(
-          onTap: () => Navigator.maybePop(context),
-          borderRadius: BorderRadius.circular(14.r),
-          child: Container(
-            width: 44.w,
-            height: 44.h,
-            decoration: BoxDecoration(
-              color: colors.border.withValues(alpha: 0.5),
-              borderRadius: BorderRadius.circular(14.r),
-            ),
-            child: Icon(
-              Icons.arrow_back_ios_new_rounded,
-              color: colors.onBackground,
-              size: 20.sp,
+        Semantics(
+          button: true,
+          label: MaterialLocalizations.of(context).backButtonTooltip,
+          child: InkWell(
+            onTap: () => Navigator.maybePop(context),
+            borderRadius: BorderRadius.circular(14.r),
+            child: Container(
+              width: 44.w,
+              height: 44.h,
+              decoration: BoxDecoration(
+                color: colors.border.withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(14.r),
+              ),
+              child: Icon(
+                Icons.arrow_back_ios_new_rounded,
+                color: colors.onBackground,
+                size: 20.sp,
+              ),
             ),
           ),
         ),
@@ -577,32 +581,39 @@ class _LeaveRequestScreenState extends State<LeaveRequestScreen> {
     required VoidCallback onTap,
     required IconData icon,
   }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(14.r),
-      child: Container(
-        height: 54.h,
-        padding: EdgeInsets.symmetric(horizontal: 16.w),
-        decoration: BoxDecoration(
-          color: colors.surface,
-          borderRadius: BorderRadius.circular(14.r),
-          border: Border.all(color: colors.border, width: 1),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: <Widget>[
-            Text(
-              value ?? hintText,
-              style: FontStyles.sansRegular(
-                context,
-                fontSize: 15.sp,
-                color: value != null
-                    ? colors.textPrimary
-                    : colors.textSecondary,
+    return Material(
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14.r),
+        side: BorderSide(color: colors.border, width: 1),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14.r),
+        child: Container(
+          height: 54.h,
+          padding: EdgeInsets.symmetric(horizontal: 16.w),
+          child: Row(
+            children: <Widget>[
+              Expanded(
+                child: Text(
+                  value ?? hintText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: FontStyles.sansRegular(
+                    context,
+                    fontSize: 15.sp,
+                    color: value != null
+                        ? colors.textPrimary
+                        : colors.textSecondary,
+                  ),
+                ),
               ),
-            ),
-            Icon(icon, color: colors.textSecondary, size: 20.sp),
-          ],
+              SizedBox(width: 8.w),
+              Icon(icon, color: colors.textSecondary, size: 20.sp),
+            ],
+          ),
         ),
       ),
     );

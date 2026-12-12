@@ -16,21 +16,29 @@ class BackWidget extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool canNavigateBack = onTap != null || context.canPop();
+    if (!canNavigateBack) {
+      return const SizedBox.shrink();
+    }
     return Align(
       alignment: AlignmentDirectional.centerStart,
-      child: GestureDetector(
-        onTap: onTap ?? () => context.pop(),
-        child: Container(
-          width: 45.w,
-          height: 45.h,
-          decoration: BoxDecoration(
-            color: backgroundColor ?? context.customColors.disabledColor,
+      child: Semantics(
+        button: true,
+        child: Material(
+          color: backgroundColor ?? context.customColors.disabledColor,
+          borderRadius: BorderRadius.circular(8.r),
+          child: InkWell(
+            onTap: onTap ?? () => context.pop(),
             borderRadius: BorderRadius.circular(8.r),
-          ),
-          child: Icon(
-            Icons.arrow_back_ios_new_rounded,
-            color: iconColor ?? context.customColors.primary,
-            size: 20.sp,
+            child: SizedBox(
+              width: 45.w,
+              height: 45.h,
+              child: Icon(
+                Icons.arrow_back_ios_new_rounded,
+                color: iconColor ?? context.customColors.primary,
+                size: 20.sp,
+              ),
+            ),
           ),
         ),
       ),

@@ -77,7 +77,7 @@ void main() {
 
       expect(cubit.state.employeeId, 2);
       expect(cubit.state.selectedEmployee?.employeeCode, 'EMP-0002');
-      expect(cubit.state.fromDate, '2026-12-01');
+      expect(cubit.state.fromDate, '2026-12-09');
       expect(cubit.state.toDate, '2026-12-09');
       expect(cubit.state.status, 'late');
       expect(cubit.state.data?.isEmployeeSpecific, isTrue);
@@ -268,6 +268,53 @@ void main() {
       expect(cubit.state.areEmployeesComplete, isTrue);
       expect(cubit.state.employeeOptionsError, isNull);
       expect(cubit.state.employees.map((employee) => employee.id), <int>[8, 9]);
+    },
+  );
+
+  test(
+    'fetchAllRecordsForExport combines all pages for active filters',
+    () async {
+      final _FakeOverviewRepository repository = _FakeOverviewRepository((
+        Map<String, dynamic> request,
+      ) async {
+        final int page = request['page'] as int;
+        return Right<Failure, AttendanceOverviewEntity>(
+          page == 1
+              ? _page(
+                  records: <AttendanceOverviewRecordEntity>[
+                    _record(1, 'Ali Hassan', '2026-12-09'),
+                  ],
+                  currentPage: 1,
+                  lastPage: 2,
+                  total: 2,
+                )
+              : _page(
+                  records: <AttendanceOverviewRecordEntity>[
+                    _record(2, 'Maryam Tarek', '2026-12-09'),
+                  ],
+                  currentPage: 2,
+                  lastPage: 2,
+                  total: 2,
+                ),
+        );
+      });
+      final AttendanceOverviewCubit cubit = _cubit(repository, fixedNow);
+      addTearDown(cubit.close);
+
+      await cubit.load(languageCode: 'en');
+      repository.calls.clear();
+
+      final Either<Failure, AttendanceOverviewEntity> exportResult = await cubit
+          .fetchAllRecordsForExport(languageCode: 'en');
+
+      expect(exportResult.isRight(), isTrue);
+      final AttendanceOverviewEntity exported = exportResult.getOrElse(
+        () => throw StateError('Expected export data'),
+      );
+      expect(exported.records.map((r) => r.employee.id), <int>[1, 2]);
+      // Page 1 was reused from state.data; only page 2 had to be fetched.
+      expect(repository.calls, hasLength(1));
+      expect(repository.calls.single['page'], 2);
     },
   );
 }

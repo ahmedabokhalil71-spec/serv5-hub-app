@@ -148,87 +148,104 @@ class _LoginViewState extends State<LoginView> {
                     ),
                     SizedBox(height: 27.h),
 
-                    Text('login.emailLabel'.tr(), style: labelStyle),
-                    SizedBox(height: 6.h),
-
-                    TextField(
-                      controller: _emailController,
-                      keyboardType: TextInputType.emailAddress,
-                      textAlign: TextAlign.start,
-                      style: FontStyles.sansRegular(
-                        context,
-                        fontSize: 13.sp,
-                        color: context.colors.textPrimary,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: 'login.emailHint'.tr(),
-                        hintStyle: FontStyles.sansRegular(
-                          context,
-                          fontSize: 13.sp,
-                          color: context.colors.textSecondary,
-                        ),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 13.w,
-                          vertical: 18.h,
-                        ),
-                        border: inputBorder,
-                        enabledBorder: inputBorder,
-                        focusedBorder: inputBorder.copyWith(
-                          borderSide: BorderSide(
-                            color: context.colors.primary,
-                            width: 1.5.r,
-                          ),
-                        ),
-                      ),
-                    ),
-                    SizedBox(height: 14.h),
-
-                    Text('login.passwordLabel'.tr(), style: labelStyle),
-                    SizedBox(height: 6.h),
-
-                    TextField(
-                      controller: _passwordController,
-                      obscureText: _obscurePassword,
-                      textAlign: TextAlign.start,
-                      style: FontStyles.sansRegular(
-                        context,
-                        fontSize: 13.sp,
-                        color: context.colors.textPrimary,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: 'login.passwordHint'.tr(),
-                        hintStyle: FontStyles.sansRegular(
-                          context,
-                          fontSize: 13.sp,
-                          color: context.colors.textSecondary,
-                        ),
-                        suffixIcon: TextButton(
-                          onPressed: () => setState(
-                            () => _obscurePassword = !_obscurePassword,
-                          ),
-                          child: Text(
-                            _obscurePassword
-                                ? 'login.show'.tr()
-                                : 'login.hide'.tr(),
-                            style: FontStyles.sansBold(
+                    AutofillGroup(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: <Widget>[
+                          Text('login.emailLabel'.tr(), style: labelStyle),
+                          SizedBox(height: 6.h),
+                          TextField(
+                            controller: _emailController,
+                            keyboardType: TextInputType.text,
+                            textInputAction: TextInputAction.next,
+                            autofillHints: const <String>[
+                              AutofillHints.username,
+                            ],
+                            textAlign: TextAlign.start,
+                            style: FontStyles.sansRegular(
                               context,
-                              fontSize: 12.sp,
-                              color: context.colors.primary,
+                              fontSize: 13.sp,
+                              color: context.colors.textPrimary,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: 'login.emailHint'.tr(),
+                              hintStyle: FontStyles.sansRegular(
+                                context,
+                                fontSize: 13.sp,
+                                color: context.colors.textSecondary,
+                              ),
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 13.w,
+                                vertical: 18.h,
+                              ),
+                              border: inputBorder,
+                              enabledBorder: inputBorder,
+                              focusedBorder: inputBorder.copyWith(
+                                borderSide: BorderSide(
+                                  color: context.colors.primary,
+                                  width: 1.5.r,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                        contentPadding: EdgeInsets.symmetric(
-                          horizontal: 13.w,
-                          vertical: 18.h,
-                        ),
-                        border: inputBorder,
-                        enabledBorder: inputBorder,
-                        focusedBorder: inputBorder.copyWith(
-                          borderSide: BorderSide(
-                            color: context.colors.primary,
-                            width: 1.5.r,
+                          SizedBox(height: 14.h),
+                          Text('login.passwordLabel'.tr(), style: labelStyle),
+                          SizedBox(height: 6.h),
+                          TextField(
+                            controller: _passwordController,
+                            obscureText: _obscurePassword,
+                            textInputAction: TextInputAction.done,
+                            autofillHints: const <String>[
+                              AutofillHints.password,
+                            ],
+                            onSubmitted: (_) {
+                              if (!isSubmitting) {
+                                _submit();
+                              }
+                            },
+                            textAlign: TextAlign.start,
+                            style: FontStyles.sansRegular(
+                              context,
+                              fontSize: 13.sp,
+                              color: context.colors.textPrimary,
+                            ),
+                            decoration: InputDecoration(
+                              hintText: 'login.passwordHint'.tr(),
+                              hintStyle: FontStyles.sansRegular(
+                                context,
+                                fontSize: 13.sp,
+                                color: context.colors.textSecondary,
+                              ),
+                              suffixIcon: TextButton(
+                                onPressed: () => setState(
+                                  () => _obscurePassword = !_obscurePassword,
+                                ),
+                                child: Text(
+                                  _obscurePassword
+                                      ? 'login.show'.tr()
+                                      : 'login.hide'.tr(),
+                                  style: FontStyles.sansBold(
+                                    context,
+                                    fontSize: 12.sp,
+                                    color: context.colors.primary,
+                                  ),
+                                ),
+                              ),
+                              contentPadding: EdgeInsets.symmetric(
+                                horizontal: 13.w,
+                                vertical: 18.h,
+                              ),
+                              border: inputBorder,
+                              enabledBorder: inputBorder,
+                              focusedBorder: inputBorder.copyWith(
+                                borderSide: BorderSide(
+                                  color: context.colors.primary,
+                                  width: 1.5.r,
+                                ),
+                              ),
+                            ),
                           ),
-                        ),
+                        ],
                       ),
                     ),
 

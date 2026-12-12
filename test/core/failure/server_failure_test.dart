@@ -68,4 +68,86 @@ void main() {
       ]);
     },
   );
+
+  test('ServerFailure distinguishes timeouts from offline errors and sanitizes non-JSON 502 responses', () {
+    final RequestOptions options = RequestOptions(path: 'attendance/today');
+    final ServerFailure timeout = ServerFailure.fromDioException(
+      DioException(
+        requestOptions: options,
+        type: DioExceptionType.receiveTimeout,
+      ),
+    );
+    expect(timeout.errorCode, 'timeout_error');
+    expect(timeout.errorMessage, 'Request timed out. Please try again.');
+
+    final ServerFailure offline = ServerFailure.fromDioException(
+      DioException(
+        requestOptions: options,
+        type: DioExceptionType.connectionError,
+      ),
+    );
+    expect(offline.errorCode, 'network_error');
+    expect(offline.errorMessage, 'No Internet Connection');
+
+    final ServerFailure gatewayError = ServerFailure.fromDioException(
+      DioException(
+        requestOptions: options,
+        type: DioExceptionType.badResponse,
+        message: 'This exception was thrown because the response has a status code of 502',
+        response: Response<dynamic>(
+          requestOptions: options,
+          statusCode: 502,
+          data: '<html>Bad Gateway</html>',
+        ),
+      ),
+    );
+    expect(gatewayError.statusCode, 502);
+    expect(
+      gatewayError.errorMessage,
+      'Server is temporarily unavailable. Please try again.',
+    );
+  });
+
+  test(
+    'ServerFailure distinguishes timeouts from offline errors and sanitizes non-JSON 502 responses',
+    () {
+      final RequestOptions options = RequestOptions(path: 'attendance/today');
+      final ServerFailure timeout = ServerFailure.fromDioException(
+        DioException(
+          requestOptions: options,
+          type: DioExceptionType.receiveTimeout,
+        ),
+      );
+      expect(timeout.errorCode, 'timeout_error');
+      expect(timeout.errorMessage, 'Request timed out. Please try again.');
+
+      final ServerFailure offline = ServerFailure.fromDioException(
+        DioException(
+          requestOptions: options,
+          type: DioExceptionType.connectionError,
+        ),
+      );
+      expect(offline.errorCode, 'network_error');
+      expect(offline.errorMessage, 'No Internet Connection');
+
+      final ServerFailure gatewayError = ServerFailure.fromDioException(
+        DioException(
+          requestOptions: options,
+          type: DioExceptionType.badResponse,
+          message:
+              'This exception was thrown because the response has a status code of 502',
+          response: Response<dynamic>(
+            requestOptions: options,
+            statusCode: 502,
+            data: '<html>Bad Gateway</html>',
+          ),
+        ),
+      );
+      expect(gatewayError.statusCode, 502);
+      expect(
+        gatewayError.errorMessage,
+        'Server is temporarily unavailable. Please try again.',
+      );
+    },
+  );
 }

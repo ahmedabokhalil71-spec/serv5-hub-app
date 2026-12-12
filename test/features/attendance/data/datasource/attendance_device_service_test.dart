@@ -211,6 +211,26 @@ void main() {
     );
 
     test(
+      'rejects a mocked GPS position before building attendance request',
+      () async {
+        final AttendanceDeviceServiceImpl service = _service(
+          getCurrentPosition: () async => _position(isMocked: true),
+        );
+
+        await expectLater(
+          service.createRequest(),
+          throwsA(
+            isA<AttendanceDeviceServiceException>().having(
+              (AttendanceDeviceServiceException error) => error.issue,
+              'issue',
+              AttendanceDeviceIssue.mockLocationDetected,
+            ),
+          ),
+        );
+      },
+    );
+
+    test(
       'fails explicitly when no real device identifier is available',
       () async {
         final AttendanceDeviceServiceImpl service = _service(
@@ -258,7 +278,7 @@ AttendanceDeviceServiceImpl _service({
   );
 }
 
-Position _position({double accuracy = 8}) => Position(
+Position _position({double accuracy = 8, bool isMocked = false}) => Position(
   latitude: 30.04442,
   longitude: 31.235712,
   timestamp: DateTime(2026, 11, 15, 9),
@@ -269,4 +289,5 @@ Position _position({double accuracy = 8}) => Position(
   headingAccuracy: 0,
   speed: 0,
   speedAccuracy: 0,
+  isMocked: isMocked,
 );

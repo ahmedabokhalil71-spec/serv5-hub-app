@@ -24,7 +24,11 @@ void main() {
     addTearDown(tester.view.resetDevicePixelRatio);
 
     await getIt.reset();
-    addTearDown(getIt.reset);
+    AppRouter.resetRouter();
+    addTearDown(() async {
+      AppRouter.resetRouter();
+      await getIt.reset();
+    });
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await EasyLocalization.ensureInitialized();
 
@@ -39,6 +43,9 @@ void main() {
       prefsHelper: prefsHelper,
     );
     getIt.registerSingleton<AuthSessionManager>(sessionManager);
+    await sessionManager.persistAuthenticatedSession(
+      accessToken: 'test-access-token',
+    );
 
     final ApiService apiService = await ApiService.create(
       prefsHelper,
@@ -177,6 +184,17 @@ void main() {
 }
 
 class _TestTokenStorageService extends TokenStorageService {
+  @override
+  Future<void> saveTokens({
+    required String accessToken,
+    String? refreshToken,
+    String? accessExpiresAt,
+    String? refreshExpiresAt,
+  }) async {}
+
+  @override
+  Future<void> clearTokens() async {}
+
   @override
   Future<String?> getAccessToken() async => 'test-access-token';
 

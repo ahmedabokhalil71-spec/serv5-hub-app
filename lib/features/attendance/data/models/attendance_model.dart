@@ -1,5 +1,6 @@
 import '../../domain/entities/attendance_delay_details_entity.dart';
 import '../../domain/entities/attendance_entity.dart';
+import 'attendance_delay_details_model.dart';
 import 'attendance_location_model.dart';
 import 'branch_model.dart';
 
@@ -49,7 +50,7 @@ class AttendanceModel {
         _mapValue(_nestedValue(attendanceDetails, 'delay_details'));
     final AttendanceDelayDetailsEntity? delayDetails = delayDetailsMap == null
         ? null
-        : AttendanceDelayDetailsEntity.fromJson(delayDetailsMap);
+        : AttendanceDelayDetailsModel.fromJson(delayDetailsMap);
     final Map<String, dynamic>? earlyCheckoutRequest =
         _mapValue(_nestedValue(workingCard, 'early_checkout_request')) ??
         _mapValue(_nestedValue(workingCard, 'early_checkout')) ??
@@ -256,7 +257,10 @@ BranchModel? _branchFromWorkingCard(Map<String, dynamic>? workingCard) {
   return BranchModel(name: branchInfo);
 }
 
-int? _integerValue(dynamic value) => value is num ? value.toInt() : null;
+int? _integerValue(dynamic value) {
+  if (value is num) return value.toInt();
+  return value is String ? int.tryParse(value.trim()) : null;
+}
 
 double? _doubleValue(dynamic value) {
   if (value is num) return value.toDouble();

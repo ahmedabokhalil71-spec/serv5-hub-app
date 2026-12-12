@@ -1,0 +1,8 @@
+# Copy this template to android/key.properties (which is gitignored) and fill
+# in the official company upload keystore paths and credentials.
+# Never commit real keystores or passwords to version control.
+storeFile=upload-keystore.jks
+storePassword=<REPLACE_WITH_KEYSTORE_PASSWORD>
+keyAlias=<REPLACE_WITH_KEY_ALIAS>
+keyPassword=<REPLACE_WITH_KEY_PASSWORD>
+

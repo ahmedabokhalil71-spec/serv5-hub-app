@@ -83,20 +83,52 @@ void main() {
     );
   });
 
-  test('redirects unauthenticated direct navigation to login', () async {
+  test('redirects unauthenticated direct navigation to login for all protected routes', () async {
     SharedPreferences.setMockInitialValues(<String, Object>{});
     final SharedPreferences preferences = await SharedPreferences.getInstance();
     final AuthSessionManager manager = AuthSessionManager(
-      tokenStorage: TokenStorageService(),
+      tokenStorage: _TokenStorage(),
       prefsHelper: SharedPrefsHelper(sharedPreferences: preferences),
     );
-    expect(
-      AppRouter.evaluateRedirect(
-        matchedLocation: AppRoutes.absences,
-        sessionManager: manager,
-      ),
+
+    for (final String protectedRoute in <String>[
+      AppRoutes.absences,
+      AppRoutes.attendanceOverview,
+      AppRoutes.earlyCheckoutRequests,
+      AppRoutes.attendanceDetails,
+      AppRoutes.legacyWebsiteCheckIn,
+      AppRoutes.home,
+      AppRoutes.tasks,
+      AppRoutes.requests,
+      AppRoutes.profile,
+      AppRoutes.personalInformation,
+      AppRoutes.employmentDetails,
+      AppRoutes.settings,
+    ]) {
+      expect(
+        AppRouter.evaluateRedirect(
+          matchedLocation: protectedRoute,
+          sessionManager: manager,
+        ),
+        AppRoutes.login,
+        reason: 'Expected $protectedRoute to redirect unauthenticated users',
+      );
+    }
+
+    for (final String publicRoute in <String>[
+      AppRoutes.splash,
+      AppRoutes.sessionCheck,
       AppRoutes.login,
-    );
+    ]) {
+      expect(
+        AppRouter.evaluateRedirect(
+          matchedLocation: publicRoute,
+          sessionManager: manager,
+        ),
+        isNull,
+        reason: 'Expected $publicRoute to remain publicly accessible',
+      );
+    }
   });
 }
 

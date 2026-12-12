@@ -11,17 +11,24 @@ import 'absences_state.dart';
 class AbsencesCubit extends Cubit<AbsencesState> {
   AbsencesCubit({
     required this._getAbsencesUseCase,
-    required this._sessionManager,
+    this._sessionManager,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now,
        super(AbsencesState(date: (now ?? DateTime.now)()));
 
   static const int perPage = 15;
   final GetAbsencesUseCase _getAbsencesUseCase;
-  final AuthSessionManager _sessionManager;
+  final AuthSessionManager? _sessionManager;
   final DateTime Function() _now;
   bool _requestInFlight = false;
   int _filterGeneration = 0;
+
+  bool get hasAdminAccess {
+    final AuthSessionManager? session = _sessionManager;
+    if (session == null) return true;
+    return session.isAuthenticated &&
+        AuthSessionManager.isAdminRole(session.userRole);
+  }
 
   Future<void> load({required String languageCode, bool reset = true}) async {
     if (_requestInFlight) return;
@@ -61,7 +68,8 @@ class AbsencesCubit extends Cubit<AbsencesState> {
           final bool forbidden =
               failure.statusCode == 403 ||
               failure.errorCode?.toUpperCase() == 'FORBIDDEN';
-          if (unauthorized) await _sessionManager.clearSession(expired: true);
+          // Session invalidation on definitive refresh rejection is owned by
+          // ApiService; do not destroy a valid local session on transient 401s.
           if (!isClosed) {
             emit(
               state.copyWith(

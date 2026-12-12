@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:serv5_hub/core/failure/failures.dart';
 import 'package:serv5_hub/core/network/auth_session_manager.dart';
+import 'package:serv5_hub/core/utils/safe_cubit.dart';
 
 import '../../data/models/current_user_model.dart';
 import '../../domain/entities/current_user.dart';
@@ -12,7 +13,7 @@ import '../../domain/usecases/logout_usecase.dart';
 import '../../domain/usecases/sign_in_usecase.dart';
 import 'auth_state.dart';
 
-class AuthCubit extends Cubit<AuthState> {
+class AuthCubit extends Cubit<AuthState> with SafeEmitCubitMixin<AuthState> {
   AuthCubit({
     required this._signInUseCase,
     required this._getCurrentUserUseCase,
@@ -28,11 +29,25 @@ class AuthCubit extends Cubit<AuthState> {
   late final AuthSessionManager _sessionManager;
   bool _isLoggingOut = false;
 
+  Future<({bool isAuthenticated, bool sessionExpired})> restoreSession() async {
+    try {
+      final bool authenticated = await _sessionManager.ensureInitialized();
+      final bool expired = !authenticated && _sessionManager.sessionExpired;
+      if (expired) {
+        _sessionManager.acknowledgeSessionExpired();
+      }
+      return (isAuthenticated: authenticated, sessionExpired: expired);
+    } catch (_) {
+      return (isAuthenticated: false, sessionExpired: false);
+    }
+  }
+
   Future<bool> signIn({
     required String identifier,
     required String password,
     required bool rememberMe,
   }) async {
+    if (isClosed) return false;
     emit(const AuthSubmitting());
     try {
       final result = await _signInUseCase(
@@ -41,16 +56,24 @@ class AuthCubit extends Cubit<AuthState> {
         rememberMe: rememberMe,
       );
       if (!result.isAuthenticated) {
-        emit(const AuthSignInFailure('login.invalidCredentials'));
+        if (!isClosed) {
+          emit(const AuthSignInFailure('login.invalidCredentials'));
+        }
         return false;
       }
-      emit(const AuthInitial());
+      if (!isClosed) {
+        emit(const AuthInitial());
+      }
       return true;
     } on Failure catch (failure) {
-      emit(AuthSignInFailure(failure.errorMessage));
+      if (!isClosed) {
+        emit(AuthSignInFailure(failure.errorMessage));
+      }
       return false;
     } catch (error) {
-      emit(AuthSignInFailure(error.toString()));
+      if (!isClosed) {
+        emit(AuthSignInFailure(error.toString()));
+      }
       return false;
     }
   }
@@ -59,6 +82,7 @@ class AuthCubit extends Cubit<AuthState> {
     bool forceRefresh = false,
     bool useCachedUser = true,
   }) async {
+    if (isClosed) return null;
     final CurrentUser? cached = useCachedUser ? _readCachedUser() : null;
     if (cached != null && !forceRefresh) {
       emit(AuthUserLoaded(cached));
@@ -70,15 +94,28 @@ class AuthCubit extends Cubit<AuthState> {
       emit(const AuthUserLoading());
     }
 
+    final int epochAtStart = _sessionManager.sessionEpoch;
     try {
       final CurrentUser user = await _getCurrentUserUseCase();
-      await updateCachedUser(user);
-      return user;
+      if (isClosed ||
+          _sessionManager.sessionEpoch != epochAtStart ||
+          (_sessionManager.isInitialized && !_sessionManager.isAuthenticated)) {
+        return user;
+      }
+      final bool updated = await _persistAndEmitCurrentUser(
+        user,
+        expectedEpoch: epochAtStart,
+      );
+      return updated ? user : null;
     } on Failure catch (failure) {
-      emit(AuthUserFailure(failure.errorMessage, user: cached));
+      if (!isClosed && _sessionManager.sessionEpoch == epochAtStart) {
+        emit(AuthUserFailure(failure.errorMessage, user: cached));
+      }
       return cached;
     } catch (error) {
-      emit(AuthUserFailure(error.toString(), user: cached));
+      if (!isClosed && _sessionManager.sessionEpoch == epochAtStart) {
+        emit(AuthUserFailure(error.toString(), user: cached));
+      }
       return cached;
     }
   }
@@ -90,14 +127,26 @@ class AuthCubit extends Cubit<AuthState> {
       loadCurrentUser(forceRefresh: true);
 
   Future<void> updateCachedUser(CurrentUser user) async {
-    await _sessionManager.updateCachedUser(
+    await _persistAndEmitCurrentUser(user);
+  }
+
+  Future<bool> _persistAndEmitCurrentUser(
+    CurrentUser user, {
+    int? expectedEpoch,
+  }) async {
+    if (isClosed) return false;
+    final bool updated = await _sessionManager.updateCachedUser(
       userJson: CurrentUserModel.fromEntity(user).toJson(),
       userRole: user.role,
+      expectedEpoch: expectedEpoch,
     );
+    if (!updated || isClosed) return updated;
     emit(AuthUserLoaded(user));
+    return true;
   }
 
   Future<void> updateCachedPhone(String phone) async {
+    if (isClosed) return;
     final CurrentUser? current = userFromAuthState(state);
     if (current == null) return;
     final String trimmedPhone = phone.trim();
@@ -140,9 +189,9 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<bool> logout() async {
-    if (_isLoggingOut) return false;
+    if (_isLoggingOut || isClosed) return false;
     _isLoggingOut = true;
-    emit(const AuthLoggingOut());
+    emit(AuthLoggingOut(user: userFromAuthState(state)));
     try {
       try {
         // Give server-side revocation a short opportunity to complete while
@@ -169,7 +218,9 @@ class AuthCubit extends Cubit<AuthState> {
           ),
         );
       }
-      emit(const AuthLoggedOut());
+      if (!isClosed) {
+        emit(const AuthLoggedOut());
+      }
       return true;
     } finally {
       _isLoggingOut = false;

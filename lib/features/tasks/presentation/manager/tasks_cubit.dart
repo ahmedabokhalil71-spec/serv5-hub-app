@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/failure/failures.dart';
@@ -8,67 +10,108 @@ import '../../domain/usecases/get_tasks_usecase.dart';
 import 'tasks_state.dart';
 
 class TasksCubit extends Cubit<TasksState> {
-  TasksCubit({required this._getTasksUseCase, required this._createTaskUseCase})
-    : super(const TasksState());
+  TasksCubit({
+    required this._getTasksUseCase,
+    required this._createTaskUseCase,
+    bool Function()? canCreateTasksResolver,
+  }) : _canCreateTasksResolver = canCreateTasksResolver,
+       super(
+         TasksState(canCreateTasks: canCreateTasksResolver?.call() ?? false),
+       );
 
   static const int _perPage = 15;
 
   final GetTasksUseCase _getTasksUseCase;
   final CreateTaskUseCase _createTaskUseCase;
+  final bool Function()? _canCreateTasksResolver;
+  int _requestId = 0;
 
   Future<void> loadTasks({bool reset = true}) async {
+    final bool canCreate =
+        _canCreateTasksResolver?.call() ?? state.canCreateTasks;
+    if (!reset && (state.isLoading || state.isLoadingMore || !state.hasMore)) {
+      return;
+    }
+
+    final int requestId = ++_requestId;
+    final TaskFilter requestedFilter = state.filter;
+    final TaskPriorityFilter requestedPriority = state.priorityFilter;
+    final String requestedSearch = state.search;
+    final int page = reset ? 1 : state.currentPage + 1;
+
     if (reset) {
-      if (state.isLoading && state.tasks.isNotEmpty) return;
       emit(
         state.copyWith(
           isLoading: true,
           isLoadingMore: false,
           currentPage: 1,
+          canCreateTasks: canCreate,
           clearErrorMessage: true,
         ),
       );
     } else {
-      if (state.isLoading || state.isLoadingMore || !state.hasMore) return;
-      emit(state.copyWith(isLoadingMore: true, clearErrorMessage: true));
+      emit(
+        state.copyWith(
+          isLoadingMore: true,
+          canCreateTasks: canCreate,
+          clearErrorMessage: true,
+        ),
+      );
     }
 
-    final int page = reset ? 1 : state.currentPage + 1;
-    final result = await _getTasksUseCase(
-      status: _statusValue(state.filter),
-      priority: _priorityValue(state.priorityFilter),
-      search: state.search,
-      page: page,
-      perPage: _perPage,
-      teamId: null,
-    );
-    if (isClosed) return;
+    try {
+      final result = await _getTasksUseCase(
+        status: _statusValue(requestedFilter),
+        priority: _priorityValue(requestedPriority),
+        search: requestedSearch,
+        page: page,
+        perPage: _perPage,
+        teamId: null,
+      );
+      if (isClosed || requestId != _requestId) return;
 
-    result.fold(
-      (Failure failure) {
-        emit(
-          state.copyWith(
-            isLoading: false,
-            isLoadingMore: false,
-            errorMessage: failure.errorMessage,
-          ),
-        );
-      },
-      (TaskPageEntity taskPage) {
-        emit(
-          state.copyWith(
-            tasks: reset
-                ? taskPage.tasks
-                : <TaskEntity>[...state.tasks, ...taskPage.tasks],
-            total: taskPage.total,
-            currentPage: taskPage.currentPage,
-            lastPage: taskPage.lastPage,
-            isLoading: false,
-            isLoadingMore: false,
-            clearErrorMessage: true,
-          ),
-        );
-      },
-    );
+      final bool isUnfilteredQuery =
+          requestedFilter == TaskFilter.all &&
+          requestedPriority == TaskPriorityFilter.all &&
+          requestedSearch.isEmpty;
+
+      result.fold(
+        (Failure failure) {
+          emit(
+            state.copyWith(
+              isLoading: false,
+              isLoadingMore: false,
+              errorMessage: failure.errorMessage,
+            ),
+          );
+        },
+        (TaskPageEntity taskPage) {
+          emit(
+            state.copyWith(
+              tasks: reset
+                  ? taskPage.tasks
+                  : <TaskEntity>[...state.tasks, ...taskPage.tasks],
+              total: taskPage.total,
+              unfilteredTotal: isUnfilteredQuery ? taskPage.total : null,
+              currentPage: taskPage.currentPage,
+              lastPage: taskPage.lastPage,
+              isLoading: false,
+              isLoadingMore: false,
+              clearErrorMessage: true,
+            ),
+          );
+        },
+      );
+    } on Object catch (error) {
+      if (isClosed || requestId != _requestId) return;
+      emit(
+        state.copyWith(
+          isLoading: false,
+          isLoadingMore: false,
+          errorMessage: ServerFailure(error.toString()).errorMessage,
+        ),
+      );
+    }
   }
 
   Future<void> selectFilter(TaskFilter filter) async {
@@ -99,27 +142,26 @@ class TasksCubit extends Cubit<TasksState> {
     required List<int> assigneeIds,
     String? teamId,
   }) async {
-    final result = await _createTaskUseCase(
-      title: title.trim(),
-      description: description.trim(),
-      team: team.trim(),
-      teamId: teamId,
-      assigneeIds: assigneeIds,
-      dueAt: dueAt,
-      priority: priority,
-    );
-    if (isClosed) return false;
+    try {
+      final result = await _createTaskUseCase(
+        title: title.trim(),
+        description: description.trim(),
+        team: team.trim(),
+        teamId: teamId,
+        assigneeIds: assigneeIds,
+        dueAt: dueAt,
+        priority: priority,
+      );
+      if (isClosed) return false;
 
-    return result.fold(
-      (Failure failure) {
-        emit(state.copyWith(errorMessage: failure.errorMessage));
-        return false;
-      },
-      (_) {
-        loadTasks();
-        return true;
-      },
-    );
+      final bool created = result.fold((Failure _) => false, (_) => true);
+      if (created) {
+        unawaited(loadTasks());
+      }
+      return created;
+    } on Object {
+      return false;
+    }
   }
 }
 

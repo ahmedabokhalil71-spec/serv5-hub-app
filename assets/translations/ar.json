@@ -8,6 +8,19 @@
   "loginTitle": "تسجيل الدخول",
   "noDataFound": "لا توجد بيانات.",
   "somethingWentWrong": "حدث خطأ ما.",
+  "common": {
+    "retry": "إعادة المحاولة",
+    "hoursShort": "{value} س"
+  },
+  "splash": {
+    "tagline": "إدارة القوى العاملة، في مكان واحد.",
+    "version": "تطبيق الموظفين · الإصدار 1.0.0"
+  },
+  "sessionCheck": {
+    "title": "جارٍ التحقق من الجلسة",
+    "subtitle": "نقوم بتجهيز مساحة عملك بأمان.",
+    "protected": "جلستك محمية."
+  },
   "errors": {
     "notFound": "الصفحة غير موجودة",
     "pageNotFound": "تعذر العثور على الصفحة المطلوبة.",
@@ -168,6 +181,10 @@
     "invalidReason": "لا يمكن أن يتكون السبب من مسافات فقط.",
     "requestedDateRequired": "اختر التاريخ.",
     "requestedTimeRequired": "اختر وقت الإذن.",
+    "pastDateNotAllowed": "لا يمكن اختيار تاريخ سابق. اختر اليوم أو تاريخًا لاحقًا.",
+    "pastTimeNotAllowed": "هذا الوقت قد مضى بالفعل. اختر وقتًا لاحقًا.",
+    "timeClearedAfterDateChange": "الوقت المختار قد مضى في التاريخ الجديد. اختر الوقت مرة أخرى.",
+    "durationCrossesMidnight": "يجب أن ينتهي الإذن قبل منتصف الليل. قلّل المدة أو اختر وقتًا أبكر.",
     "noLeaveTypes": "لا تتوفر أنواع إجازات يومية.",
     "requestSubmitted": "تم إرسال طلبك.",
     "loadMore": "عرض المزيد",
@@ -217,7 +234,10 @@
     "assigneeIds": "أرقام الموظفين المسند إليهم (مفصولة بفواصل)",
     "teamId": "رقم الفريق (اختياري)",
     "invalidNumericId": "أدخل رقمًا صحيحًا.",
+    "invalidAssigneeIds": "أدخل أرقام موظفين صحيحة موجبة مفصولة بفواصل.",
     "dueDate": "تاريخ الاستحقاق",
+    "dueTime": "وقت الاستحقاق",
+    "pastDueTimeNotAllowed": "لا يمكن أن يكون تاريخ ووقت الاستحقاق في الماضي.",
     "requiredField": "هذا الحقل مطلوب.",
     "createTask": "إنشاء مهمة",
     "createFailed": "تعذر إنشاء المهمة. يرجى المحاولة مرة أخرى.",
@@ -258,7 +278,8 @@
       "locationServiceDisabled": "فعّل GPS أو خدمات الموقع ثم أعد المحاولة.",
       "locationUnavailable": "تعذر تحديد الموقع الحالي. أعد المحاولة في مكان تتوفر فيه إشارة GPS.",
       "inaccurateLocation": "دقة الموقع غير كافية. انتقل إلى مكان مفتوح ثم أعد المحاولة.",
-      "deviceIdUnavailable": "معرّف الجهاز غير متاح، لذلك تعذر تسجيل الحضور."
+      "deviceIdUnavailable": "معرّف الجهاز غير متاح، لذلك تعذر تسجيل الحضور.",
+      "mockLocationDetected": "تم اكتشاف موقع وهمي. يرجى إيقاف تطبيقات تزييف الموقع والمحاولة مرة أخرى."
     },
     "today": "اليوم",
     "history": "السجل",
@@ -275,6 +296,18 @@
       "noMatchingEmployees": "لا يوجد موظفون مطابقون لبحثك.",
       "employeeListError": "تعذر تحميل قائمة الموظفين.",
       "dateRange": "النطاق الزمني",
+      "enterDatesManually": "إدخال التاريخ يدويًا",
+      "switchToCalendar": "الاختيار من التقويم",
+      "fromDate": "من تاريخ",
+      "toDate": "إلى تاريخ",
+      "dateRequired": "أدخل التاريخ.",
+      "invalidDateFormat": "أدخل تاريخًا صحيحًا (يوم/شهر/سنة).",
+      "dateOutOfRange": "التاريخ خارج النطاق المسموح به.",
+      "invalidDateRange": "يجب أن يكون تاريخ النهاية في نفس تاريخ البداية أو بعده.",
+      "exportPdf": "تصدير تقرير PDF",
+      "exportFailed": "تعذر تصدير التقرير. حاول مرة أخرى.",
+      "reportGeneratedAt": "تاريخ الإصدار",
+      "statusFilter": "الحالة",
       "delay": "التأخير",
       "minutes": "دقيقة",
       "records": "سجلات الحضور",
@@ -436,6 +469,14 @@
     "managerValue": "خالد السالم",
     "status": "الحالة الوظيفية",
     "statusValue": "نشط",
+    "statusInactive": "غير نشط",
+    "roles": {
+      "superAdmin": "سوبر أدمن",
+      "hrManager": "مدير الموارد البشرية",
+      "admin": "مدير النظام",
+      "manager": "مدير",
+      "employee": "موظف"
+    },
     "joiningDate": "تاريخ الانضمام",
     "fullName": "الاسم الكامل",
     "email": "البريد الإلكتروني",

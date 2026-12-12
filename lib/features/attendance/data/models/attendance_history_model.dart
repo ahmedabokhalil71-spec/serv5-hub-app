@@ -1,5 +1,5 @@
-import '../../domain/entities/attendance_delay_details_entity.dart';
 import '../../domain/entities/attendance_history_entity.dart';
+import 'attendance_delay_details_model.dart';
 
 class AttendanceHistoryModel {
   const AttendanceHistoryModel(this.page);
@@ -18,17 +18,19 @@ class AttendanceHistoryModel {
                 date: _string(day['date']),
                 dayName: _string(day['day_name']),
                 dayDateLabel: _string(day['day_date_label']),
+                dayDateLabelAr: _string(day['day_date_label_ar']),
                 timeRange: _string(day['time_range']),
                 durationLabel: _string(day['duration_label']),
                 status: _string(day['status']),
                 statusLabel: _string(day['status_label']),
+                statusLabelAr: _string(day['status_label_ar']),
                 statusColor: _string(day['status_color']),
                 statusBg: _string(day['status_bg']),
                 isOff: _bool(day['is_off']),
                 delayMinutes: _num(day['delay_minutes'])?.toInt(),
                 delayFormatted: _string(day['delay_formatted']),
                 delayDetails: day['delay_details'] is Map
-                    ? AttendanceDelayDetailsEntity.fromJson(
+                    ? AttendanceDelayDetailsModel.fromJson(
                         Map<String, dynamic>.from(day['delay_details'] as Map),
                       )
                     : null,
@@ -58,7 +60,7 @@ class AttendanceHistoryModel {
             summary['delay_formatted'] ?? summary['formatted_delay_time'],
           ),
           delayDetails: summary['delay_details'] is Map
-              ? AttendanceDelayDetailsEntity.fromJson(
+              ? AttendanceDelayDetailsModel.fromJson(
                   Map<String, dynamic>.from(summary['delay_details'] as Map),
                 )
               : null,

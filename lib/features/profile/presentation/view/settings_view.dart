@@ -1,10 +1,15 @@
+import 'dart:async';
+
 import 'package:easy_localization/easy_localization.dart' hide TextDirection;
 import 'package:flutter/material.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../../../../core/theming/app_colors_extension.dart';
 import '../../../../core/theming/font_styles.dart';
+import '../../../../core/utils/constants/storage_keys.dart';
 import '../../../../core/utils/extensions/context_extension.dart';
+import '../../../../core/widgets/images/app_brand_icon.dart';
 import '../../../../core/widgets/pickers/app_picker_sheets.dart';
 
 Future<void> showLanguagePicker(BuildContext context) async {
@@ -31,6 +36,9 @@ Future<void> showLanguagePicker(BuildContext context) async {
   );
   if (language != null && context.mounted) {
     await context.setLocale(Locale(language));
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
+    await preferences.setString(StorageKeys.locale, language);
+    await preferences.setBool(StorageKeys.hasSelectedLanguage, true);
   }
 }
 
@@ -42,12 +50,39 @@ class SettingsView extends StatefulWidget {
 }
 
 class _SettingsViewState extends State<SettingsView> {
+  static const String _prefPrefix = 'notification_pref_';
+
   final Map<String, bool> _preferences = <String, bool>{
     'attendance': true,
     'tasks': true,
     'requests': false,
     'announcements': true,
   };
+
+  @override
+  void initState() {
+    super.initState();
+    unawaited(_loadNotificationPreferences());
+  }
+
+  Future<void> _loadNotificationPreferences() async {
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    setState(() {
+      for (final String key in _preferences.keys.toList(growable: false)) {
+        final bool? stored = preferences.getBool('$_prefPrefix$key');
+        if (stored != null) {
+          _preferences[key] = stored;
+        }
+      }
+    });
+  }
+
+  Future<void> _setNotificationPreference(String key, bool value) async {
+    setState(() => _preferences[key] = value);
+    final SharedPreferences preferences = await SharedPreferences.getInstance();
+    await preferences.setBool('$_prefPrefix$key', value);
+  }
 
   Future<void> _selectLanguage() async {
     await showLanguagePicker(context);
@@ -80,8 +115,7 @@ class _SettingsViewState extends State<SettingsView> {
               contentPadding: EdgeInsets.zero,
               title: Text(title.tr(), style: FontStyles.body(context)),
               value: _preferences[key]!,
-              onChanged: (bool value) =>
-                  setState(() => _preferences[key] = value),
+              onChanged: (bool value) => _setNotificationPreference(key, value),
             ),
           context.gapH(22),
           _heading(context, 'profile.aboutApp'),
@@ -89,6 +123,11 @@ class _SettingsViewState extends State<SettingsView> {
             context,
             Icons.info_outline_rounded,
             'settings.appName',
+            leading: AppBrandIcon(
+              size: 28.r,
+              borderRadius: 8.r,
+              showShadow: false,
+            ),
             trailing: 'Serv5 Hub',
           ),
           _tile(
@@ -123,11 +162,12 @@ class _SettingsViewState extends State<SettingsView> {
     BuildContext context,
     IconData icon,
     String title, {
+    Widget? leading,
     String? trailing,
     VoidCallback? onTap,
   }) => ListTile(
     contentPadding: EdgeInsets.symmetric(horizontal: 4.w),
-    leading: Icon(icon, color: context.colors.primary),
+    leading: leading ?? Icon(icon, color: context.colors.primary),
     title: Text(title.tr(), style: FontStyles.body(context)),
     trailing: trailing == null
         ? Icon(

@@ -105,6 +105,7 @@ abstract class AppTheme {
         scrolledUnderElevation: 0,
         centerTitle: false,
         surfaceTintColor: Colors.transparent,
+        systemOverlayStyle: systemOverlayStyle(colors),
         iconTheme: IconThemeData(color: colors.onBackground),
         titleTextStyle: TextStyle(
           color: colors.onBackground,

@@ -4,9 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_screenutil_plus/flutter_screenutil_plus.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../core/di/service_locator.dart';
 import '../../../../core/navigation/app_routes.dart';
-import '../../../../core/network/auth_session_manager.dart';
 import '../../../../core/theming/app_colors_extension.dart';
 import '../../../../core/theming/font_styles.dart';
 import '../../../../core/widgets/feedback/custom_empty_widget.dart';
@@ -36,18 +34,13 @@ class _EarlyCheckoutRequestsViewState extends State<EarlyCheckoutRequestsView> {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
-      final AuthSessionManager? session =
-          getIt.isRegistered<AuthSessionManager>()
-          ? getIt<AuthSessionManager>()
-          : null;
-      if (session?.isAuthenticated != true ||
-          !AuthSessionManager.isSuperAdminRole(session?.userRole)) {
+      final EarlyCheckoutRequestsCubit cubit = context
+          .read<EarlyCheckoutRequestsCubit>();
+      if (!cubit.hasSuperAdminAccess) {
         context.go(AppRoutes.home);
         return;
       }
-      context.read<EarlyCheckoutRequestsCubit>().load(
-        languageCode: context.locale.languageCode,
-      );
+      cubit.load(languageCode: context.locale.languageCode);
     });
   }
 
@@ -77,7 +70,13 @@ class _EarlyCheckoutRequestsViewState extends State<EarlyCheckoutRequestsView> {
             title: Text('attendance.earlyCheckout.requestsTitle'.tr()),
             leading: IconButton(
               tooltip: MaterialLocalizations.of(context).backButtonTooltip,
-              onPressed: () => context.pop(),
+              onPressed: () {
+                if (context.canPop()) {
+                  context.pop();
+                } else {
+                  context.go(AppRoutes.home);
+                }
+              },
               icon: const Icon(Icons.arrow_back_ios_new_rounded),
             ),
           ),
@@ -155,6 +154,7 @@ class _EarlyCheckoutRequestsViewState extends State<EarlyCheckoutRequestsView> {
     if (state.requests.isEmpty) {
       return CustomEmptyWidget(
         title: 'attendance.earlyCheckout.emptyRequests'.tr(),
+        onRetry: () => cubit.load(languageCode: context.locale.languageCode),
       );
     }
     return RefreshIndicator(
@@ -170,10 +170,11 @@ class _EarlyCheckoutRequestsViewState extends State<EarlyCheckoutRequestsView> {
           return _EarlyCheckoutRequestCard(
             request: request,
             isProcessing: isProcessing,
-            onApprove: () => cubit.decide(
-              attendanceId: request.attendanceId,
+            onApprove: () => _confirmDecision(
+              context,
+              cubit: cubit,
+              request: request,
               action: 'approve',
-              languageCode: context.locale.languageCode,
             ),
             onReject: () => _confirmDecision(
               context,

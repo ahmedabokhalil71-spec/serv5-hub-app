@@ -195,12 +195,11 @@ class _AttendanceCardState extends State<AttendanceCard> {
 
                 // وصف العداد
                 Text(
-                  (widget.isCheckedIn
-                          ? 'home.liveWorkingHours'
-                          : widget.isCheckedOut
-                          ? 'attendance.totalWorkingHours'
-                          : '')
-                      .tr(),
+                  widget.isCheckedIn
+                      ? 'home.liveWorkingHours'.tr()
+                      : widget.isCheckedOut
+                      ? 'attendance.totalWorkingHours'.tr()
+                      : '',
                   style: FontStyles.sansRegular(
                     context,
                     fontSize: 14.sp,
@@ -310,7 +309,7 @@ class _EarlyCheckoutStatusBanner extends StatelessWidget {
         ? (
             Icons.verified_rounded,
             'attendance.earlyCheckout.approvedBanner'.tr(),
-            AppColors.darkSuccess,
+            colors.success,
           )
         : switch (normalized) {
             'pending' || 'requested' || 'waiting' => (

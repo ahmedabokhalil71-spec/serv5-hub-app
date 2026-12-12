@@ -1,23 +1,22 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
 
-import '../../../../../core/di/service_locator.dart';
 import '../../../../../core/navigation/app_routes.dart';
 import '../../../../../core/navigation/navigation_context_extension.dart';
-import '../../../../../core/network/auth_session_manager.dart';
 
 class AttendanceOverviewEntry extends StatelessWidget {
-  const AttendanceOverviewEntry({super.key});
+  const AttendanceOverviewEntry({super.key, this.role});
 
-  static bool isVisibleForRole(String? role) =>
-      AuthSessionManager.isAdminRole(role);
+  final String? role;
+
+  static bool isVisibleForRole(String? role) {
+    final String? normalized = role?.trim().toLowerCase();
+    return normalized == 'admin' || normalized == 'super_admin';
+  }
 
   @override
   Widget build(BuildContext context) {
-    final AuthSessionManager? session = getIt.isRegistered<AuthSessionManager>()
-        ? getIt<AuthSessionManager>()
-        : null;
-    if (!isVisibleForRole(session?.userRole)) return const SizedBox.shrink();
+    if (!isVisibleForRole(role)) return const SizedBox.shrink();
     return SizedBox(
       width: double.infinity,
       child: OutlinedButton.icon(

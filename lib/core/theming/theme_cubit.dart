@@ -18,7 +18,11 @@ class ThemeCubit extends Cubit<AppThemeMode> {
 
     emit(mode);
 
-    await _service.save(mode);
+    try {
+      await _service.save(mode);
+    } catch (_) {
+      // In-memory theme state already updated; ignore transient storage errors.
+    }
   }
 
   Future<void> cycleMode() => setMode(state.next);

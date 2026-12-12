@@ -17,10 +17,12 @@ class AttendanceHistoryDayEntity {
     this.date,
     this.dayName,
     this.dayDateLabel,
+    this.dayDateLabelAr,
     this.timeRange,
     this.durationLabel,
     this.status,
     this.statusLabel,
+    this.statusLabelAr,
     this.statusColor,
     this.statusBg,
     this.isOff = false,
@@ -32,10 +34,12 @@ class AttendanceHistoryDayEntity {
   final String? date;
   final String? dayName;
   final String? dayDateLabel;
+  final String? dayDateLabelAr;
   final String? timeRange;
   final String? durationLabel;
   final String? status;
   final String? statusLabel;
+  final String? statusLabelAr;
   final String? statusColor;
   final String? statusBg;
   final bool isOff;

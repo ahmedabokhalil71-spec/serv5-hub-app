@@ -1,21 +1,9 @@
 import 'package:easy_localization/easy_localization.dart';
 import 'package:flutter/material.dart';
+import 'package:serv5_hub/core/utils/time_formatters.dart';
 
-String formatAttendanceTime(DateTime dateTime) {
-  final int hour = dateTime.hour % 12 == 0 ? 12 : dateTime.hour % 12;
-  final String minute = dateTime.minute.toString().padLeft(2, '0');
-  final String period =
-      (dateTime.hour >= 12 ? 'attendance.pm' : 'attendance.am').tr();
-  return '$hour:$minute $period';
-}
-
-String formatAttendanceTimeOfDay(TimeOfDay time) {
-  final int hour = time.hourOfPeriod == 0 ? 12 : time.hourOfPeriod;
-  final String minute = time.minute.toString().padLeft(2, '0');
-  final String period =
-      (time.period == DayPeriod.pm ? 'attendance.pm' : 'attendance.am').tr();
-  return '$hour:$minute $period';
-}
+String formatAttendanceTime(DateTime dateTime) =>
+    formatTimeOfDay(TimeOfDay.fromDateTime(dateTime));
 
 String formatAttendanceDuration(Duration duration) => 'attendance.duration'.tr(
   namedArgs: <String, String>{

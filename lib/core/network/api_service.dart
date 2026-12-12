@@ -65,6 +65,8 @@ class ApiService {
   Completer<_RefreshOutcome>? _refreshCompleter;
 
   static const String _retriedExtraKey = 'retried_after_refresh';
+  static const String _proactiveRefreshFailedExtraKey =
+      'proactive_refresh_failed_transiently';
   static const String skipAuthExtraKey = 'skip_auth';
   static const String skipAuthRefreshExtraKey = 'skip_auth_refresh';
 
@@ -215,6 +217,9 @@ class ApiService {
                 if (outcome.isSuccess) {
                   savedToken = outcome.accessToken?.trim();
                 } else {
+                  if (outcome.type == _RefreshResultType.transientFailure) {
+                    options.extra[_proactiveRefreshFailedExtraKey] = true;
+                  }
                   savedToken = await resolveToken();
                 }
               }
@@ -237,7 +242,7 @@ class ApiService {
           if (!options.headers.containsKey('Accept-Language') ||
               options.headers['Accept-Language'] == null) {
             final String langCode =
-                _prefsHelper.getString(StorageKeys.locale) ?? 'ar';
+                _prefsHelper.getString(StorageKeys.locale) ?? 'en';
             options.headers['Accept-Language'] = langCode;
           }
 
@@ -258,6 +263,7 @@ class ApiService {
                   _sessionManager!.isInitialized &&
                   !_sessionManager!.isAuthenticated) ||
               requestOptions.extra[_retriedExtraKey] == true ||
+              requestOptions.extra[_proactiveRefreshFailedExtraKey] == true ||
               requestOptions.extra[skipAuthRefreshExtraKey] == true ||
               _isPublicOrAuthEndpoint(requestOptions.path) ||
               requestOptions.data is Stream) {
@@ -345,6 +351,12 @@ class ApiService {
     'otp',
     'two_factor_code',
     'recovery_code',
+    'email',
+    'phone',
+    'latitude',
+    'longitude',
+    'wifi_bssid',
+    'wifi_ssid',
   ];
 
   static final RegExp _bearerTokenPattern = RegExp(
@@ -360,12 +372,12 @@ class ApiService {
   );
 
   static final RegExp _jsonSensitiveKeyValuePattern = RegExp(
-    r'("(?:access_token|refresh_token|visitor_token|token|password|password_confirmation|current_password|old_password|new_password|client_secret|otp|two_factor_code|recovery_code)"\s*:\s*)("[^"]*"|[^\s,}]+)',
+    r'("(?:access_token|refresh_token|visitor_token|token|password|password_confirmation|current_password|old_password|new_password|client_secret|otp|two_factor_code|recovery_code|email|phone|latitude|longitude|wifi_bssid|wifi_ssid)"\s*:\s*)("[^"]*"|[^\s,}]+)',
     caseSensitive: false,
   );
 
   static final RegExp _flatMapSensitiveKeyValuePattern = RegExp(
-    r'(\b(?:access_token|refresh_token|visitor_token|token|password|password_confirmation|current_password|old_password|new_password|client_secret|otp|two_factor_code|recovery_code)\s*:\s*)([^,}]+)',
+    r'(\b(?:access_token|refresh_token|visitor_token|token|password|password_confirmation|current_password|old_password|new_password|client_secret|otp|two_factor_code|recovery_code|email|phone|latitude|longitude|wifi_bssid|wifi_ssid)\s*:\s*)([^,}]+)',
     caseSensitive: false,
   );
 
@@ -491,7 +503,7 @@ class ApiService {
 
     try {
       final String langCode =
-          _prefsHelper.getString(StorageKeys.locale) ?? 'ar';
+          _prefsHelper.getString(StorageKeys.locale) ?? 'en';
       final Response<dynamic> response = await _refreshDio.post<dynamic>(
         ApisEndpoints.refresh,
         data: <String, dynamic>{AuthApiKey.refreshToken: refreshToken},
@@ -590,10 +602,20 @@ class ApiService {
         expiresAt: rawAccessExpiresAt,
         expiresInSeconds: expiresInSeconds,
       );
-      final String? refreshExpiresAt = TokenStorageService.resolveUtcExpiryIso(
-        expiresAt: rawRefreshExpiresAt,
-        expiresInSeconds: refreshExpiresInSeconds,
-      );
+      final String? resolvedRefreshExpiresAt =
+          TokenStorageService.resolveUtcExpiryIso(
+            expiresAt: rawRefreshExpiresAt,
+            expiresInSeconds: refreshExpiresInSeconds,
+          ) ??
+          rawRefreshExpiresAt;
+      final String? existingRefreshExpiresAt =
+          (parsedRefreshToken == null || parsedRefreshToken.isEmpty) &&
+              (resolvedRefreshExpiresAt == null ||
+                  resolvedRefreshExpiresAt.isEmpty)
+          ? await tokenService.getRefreshExpiresAt()
+          : null;
+      final String? effectiveRefreshExpiresAt =
+          resolvedRefreshExpiresAt ?? existingRefreshExpiresAt;
 
       final Map<String, dynamic>? userMap =
           payload[AuthApiKey.user] is Map<String, dynamic>
@@ -611,7 +633,7 @@ class ApiService {
           accessToken: newAccessToken,
           refreshToken: effectiveRefreshToken,
           accessExpiresAt: accessExpiresAt ?? rawAccessExpiresAt,
-          refreshExpiresAt: refreshExpiresAt ?? rawRefreshExpiresAt,
+          refreshExpiresAt: effectiveRefreshExpiresAt,
           userJson: userMap,
         );
         if (!updated) {
@@ -622,7 +644,7 @@ class ApiService {
           accessToken: newAccessToken,
           refreshToken: effectiveRefreshToken,
           accessExpiresAt: accessExpiresAt ?? rawAccessExpiresAt,
-          refreshExpiresAt: refreshExpiresAt ?? rawRefreshExpiresAt,
+          refreshExpiresAt: effectiveRefreshExpiresAt,
         );
       }
 

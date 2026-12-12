@@ -105,7 +105,17 @@ abstract class AppRouter {
 
   static final AppRouteObserver routeObserver = AppRouteObserver();
 
-  static final GoRouter router = createRouter();
+  static GoRouter _router = createRouter();
+
+  static GoRouter get router => _router;
+
+  /// Rebuilds the shared [router] instance so tests can bind a fresh
+  /// [AuthSessionManager] after resetting [getIt].
+  static void resetRouter() {
+    _router.dispose();
+    routeObserver.reset();
+    _router = createRouter();
+  }
 
   static String? evaluateRedirect({
     required String matchedLocation,
@@ -130,24 +140,12 @@ abstract class AppRouter {
       return null;
     }
 
-    const Set<String> protectedRoutes = <String>{
-      AppRoutes.home,
-      AppRoutes.requests,
-      AppRoutes.tasks,
-      AppRoutes.profile,
-      AppRoutes.personalInformation,
-      AppRoutes.employmentDetails,
-      AppRoutes.settings,
-      AppRoutes.privacyPolicy,
-      AppRoutes.termsAndConditions,
-      AppRoutes.notifications,
-      AppRoutes.absences,
-      AppRoutes.attendanceOverview,
-      AppRoutes.earlyCheckoutRequests,
+    const Set<String> publicRoutes = <String>{
+      AppRoutes.splash,
+      AppRoutes.sessionCheck,
+      AppRoutes.login,
     };
-    if (!manager.isAuthenticated &&
-        (protectedRoutes.contains(matchedLocation) ||
-            matchedLocation.startsWith('${AppRoutes.tasks}/'))) {
+    if (!manager.isAuthenticated && !publicRoutes.contains(matchedLocation)) {
       return AppRoutes.login;
     }
     if (matchedLocation == AppRoutes.absences &&
@@ -261,7 +259,12 @@ abstract class AppRouter {
         GoRoute(
           path: AppRoutes.sessionCheck,
           builder: (BuildContext context, GoRouterState state) =>
-              const SessionCheckView(),
+              getIt.isRegistered<AuthCubit>()
+              ? BlocProvider<AuthCubit>(
+                  create: (_) => getIt<AuthCubit>(),
+                  child: const SessionCheckView(),
+                )
+              : const SessionCheckView(),
         ),
         GoRoute(
           path: AppRoutes.login,
@@ -269,10 +272,16 @@ abstract class AppRouter {
             final Map<Object?, Object?>? extra = state.extra is Map
                 ? (state.extra! as Map).cast<Object?, Object?>()
                 : null;
+            final bool expiredFromSession =
+                resolvedSessionManager?.sessionExpired ?? false;
+            if (expiredFromSession) {
+              resolvedSessionManager?.acknowledgeSessionExpired();
+            }
             return BlocProvider<AuthCubit>(
               create: (_) => getIt<AuthCubit>(),
               child: LoginView(
-                showSessionExpired: extra?['sessionExpired'] == true,
+                showSessionExpired:
+                    extra?['sessionExpired'] == true || expiredFromSession,
               ),
             );
           },
@@ -321,9 +330,11 @@ abstract class AppRouter {
                             create: (_) => getIt<HomeCubit>(),
                           ),
                           BlocProvider<AuthCubit>(
-                            create: (_) =>
-                                getIt<AuthCubit>()
-                                  ..loadCurrentUser(useCachedUser: false),
+                            create: (_) => getIt<AuthCubit>()
+                              ..loadCurrentUser(
+                                forceRefresh: true,
+                                useCachedUser: true,
+                              ),
                           ),
                           BlocProvider<CheckInCubit>(
                             create: (_) =>
@@ -386,9 +397,11 @@ abstract class AppRouter {
                   name: AppRoutes.profileName,
                   builder: (BuildContext context, GoRouterState state) =>
                       BlocProvider<AuthCubit>(
-                        create: (_) =>
-                            getIt<AuthCubit>()
-                              ..loadCurrentUser(useCachedUser: false),
+                        create: (_) => getIt<AuthCubit>()
+                          ..loadCurrentUser(
+                            forceRefresh: true,
+                            useCachedUser: true,
+                          ),
                         child: const ProfileView(),
                       ),
                 ),
@@ -401,6 +414,11 @@ abstract class AppRouter {
           name: AppRoutes.attendanceDetailsName,
           builder: (BuildContext context, GoRouterState state) {
             final Map<String, String> query = state.uri.queryParameters;
+            final AuthSessionManager? currentSession =
+                resolvedSessionManager ??
+                (getIt.isRegistered<AuthSessionManager>()
+                    ? getIt<AuthSessionManager>()
+                    : null);
             final AttendanceDetailsState initialState = AttendanceDetailsState(
               isCheckedIn: query['checkedIn'] == 'true',
               checkInTime: _dateTimeFromQuery(query['checkIn']),
@@ -409,6 +427,12 @@ abstract class AppRouter {
                 seconds: int.tryParse(query['duration'] ?? '') ?? 0,
               ),
               formattedDate: query['formattedDate'],
+              statusLabel: query['statusLabel'],
+              delayMinutes: int.tryParse(query['delayMinutes'] ?? ''),
+              isAuthenticated: currentSession?.isAuthenticated ?? false,
+              userRole: currentSession?.isAuthenticated == true
+                  ? currentSession?.userRole
+                  : null,
             );
 
             return BlocProvider<AttendanceDetailsCubit>(

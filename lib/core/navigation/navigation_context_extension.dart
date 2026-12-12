@@ -63,9 +63,9 @@ extension Navigation on BuildContext {
     navigator.popUntil((route) => route.settings.name == routeName);
   }
 
-  void pop() {
+  void pop([Object? result]) {
     if (canPop()) {
-      Navigator.of(this).pop();
+      Navigator.of(this).pop(result);
     }
   }
 

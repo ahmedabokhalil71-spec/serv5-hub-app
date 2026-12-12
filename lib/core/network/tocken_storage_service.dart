@@ -11,12 +11,14 @@ class TokenStorageService {
   String? _cachedAccessExpiresAt;
   String? _cachedRefreshExpiresAt;
   String? _cachedVisitorToken;
+  String? _cachedDeviceId;
 
   static const String _accessTokenKey = 'auth_token';
   static const String _refreshTokenKey = 'auth_refresh_token';
   static const String _accessExpiresAtKey = 'auth_access_expires_at';
   static const String _refreshExpiresAtKey = 'auth_refresh_expires_at';
   static const String _visitorTokenKey = 'auth_visitor_token';
+  static const String _deviceIdKey = 'installation_device_id';
 
   /// Parses an expiry timestamp string from the backend into a UTC [DateTime].
   ///
@@ -261,6 +263,26 @@ class TokenStorageService {
     final stored = await _read(_visitorTokenKey);
     _cachedVisitorToken = stored;
     return stored;
+  }
+
+  Future<String?> getDeviceId() async {
+    if (_cachedDeviceId != null && _cachedDeviceId!.isNotEmpty) {
+      return _cachedDeviceId;
+    }
+    final String? stored = await _read(_deviceIdKey);
+    _cachedDeviceId = stored;
+    return stored;
+  }
+
+  Future<void> saveDeviceId(String deviceId) async {
+    final String trimmed = deviceId.trim();
+    if (trimmed.isEmpty) return;
+    _cachedDeviceId = trimmed;
+    try {
+      await _write(_deviceIdKey, trimmed);
+    } catch (_) {
+      // Ignore in test environments without a platform secure-storage channel.
+    }
   }
 
   Future<void> clearTokens() async {

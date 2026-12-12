@@ -203,117 +203,121 @@ class _AttendanceEmployeePickerSheetState
         })
         .toList(growable: false);
 
+    final double bottomInset = MediaQuery.viewInsetsOf(context).bottom;
     return SafeArea(
-      child: SizedBox(
-        height: MediaQuery.sizeOf(context).height * 0.78,
-        child: Padding(
-          padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 16.h),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: <Widget>[
-              Center(
-                child: Container(
-                  width: 38.w,
-                  height: 4.h,
-                  decoration: BoxDecoration(
-                    color: context.colors.border,
-                    borderRadius: BorderRadius.circular(4.r),
+      child: Padding(
+        padding: EdgeInsets.only(bottom: bottomInset),
+        child: SizedBox(
+          height: MediaQuery.sizeOf(context).height * 0.78,
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(20.w, 12.h, 20.w, 16.h),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: <Widget>[
+                Center(
+                  child: Container(
+                    width: 38.w,
+                    height: 4.h,
+                    decoration: BoxDecoration(
+                      color: context.colors.border,
+                      borderRadius: BorderRadius.circular(4.r),
+                    ),
                   ),
                 ),
-              ),
-              SizedBox(height: 18.h),
-              Text(
-                'attendance.overview.selectEmployee'.tr(),
-                style: FontStyles.sectionTitle(context),
-              ),
-              SizedBox(height: 14.h),
-              TextField(
-                key: const ValueKey<String>(
-                  'attendance-overview-employee-search',
+                SizedBox(height: 18.h),
+                Text(
+                  'attendance.overview.selectEmployee'.tr(),
+                  style: FontStyles.sectionTitle(context),
                 ),
-                onChanged: (String value) => setState(() => _query = value),
-                decoration: InputDecoration(
-                  hintText: 'attendance.overview.searchEmployees'.tr(),
-                  prefixIcon: const Icon(Icons.search_rounded),
-                  filled: true,
-                  fillColor: context.colors.background,
-                  contentPadding: EdgeInsets.symmetric(vertical: 12.h),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14.r),
-                    borderSide: BorderSide(color: context.colors.border),
+                SizedBox(height: 14.h),
+                TextField(
+                  key: const ValueKey<String>(
+                    'attendance-overview-employee-search',
                   ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14.r),
-                    borderSide: BorderSide(color: context.colors.border),
+                  onChanged: (String value) => setState(() => _query = value),
+                  decoration: InputDecoration(
+                    hintText: 'attendance.overview.searchEmployees'.tr(),
+                    prefixIcon: const Icon(Icons.search_rounded),
+                    filled: true,
+                    fillColor: context.colors.background,
+                    contentPadding: EdgeInsets.symmetric(vertical: 12.h),
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14.r),
+                      borderSide: BorderSide(color: context.colors.border),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(14.r),
+                      borderSide: BorderSide(color: context.colors.border),
+                    ),
                   ),
                 ),
-              ),
-              SizedBox(height: 12.h),
-              _allEmployeesRow(context),
-              if (widget.isLoading) ...<Widget>[
                 SizedBox(height: 12.h),
-                const LinearProgressIndicator(),
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: 16.h),
-                  child: Center(
-                    child: Text(
-                      'attendance.overview.loadingEmployees'.tr(),
-                      style: FontStyles.caption(context),
+                _allEmployeesRow(context),
+                if (widget.isLoading) ...<Widget>[
+                  SizedBox(height: 12.h),
+                  const LinearProgressIndicator(),
+                  Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16.h),
+                    child: Center(
+                      child: Text(
+                        'attendance.overview.loadingEmployees'.tr(),
+                        style: FontStyles.caption(context),
+                      ),
                     ),
                   ),
-                ),
-              ] else if (widget.errorMessage != null) ...<Widget>[
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: 14.h),
-                  child: Column(
-                    children: <Widget>[
-                      Text(
-                        'attendance.overview.employeeListError'.tr(),
-                        textAlign: TextAlign.center,
-                        style: FontStyles.body(
-                          context,
-                          color: context.colors.error,
+                ] else if (widget.errorMessage != null) ...<Widget>[
+                  Padding(
+                    padding: EdgeInsets.symmetric(vertical: 14.h),
+                    child: Column(
+                      children: <Widget>[
+                        Text(
+                          'attendance.overview.employeeListError'.tr(),
+                          textAlign: TextAlign.center,
+                          style: FontStyles.body(
+                            context,
+                            color: context.colors.error,
+                          ),
                         ),
-                      ),
-                      TextButton.icon(
-                        onPressed: widget.onRetry,
-                        icon: const Icon(Icons.refresh_rounded),
-                        label: Text('attendance.overview.retry'.tr()),
-                      ),
-                    ],
-                  ),
-                ),
-              ] else if (widget.isComplete &&
-                  visibleEmployees.isEmpty) ...<Widget>[
-                Padding(
-                  padding: EdgeInsets.symmetric(vertical: 24.h),
-                  child: Center(
-                    child: Text(
-                      query.isEmpty
-                          ? 'attendance.overview.noEmployees'.tr()
-                          : 'attendance.overview.noMatchingEmployees'.tr(),
-                      textAlign: TextAlign.center,
-                      style: FontStyles.body(context),
+                        TextButton.icon(
+                          onPressed: widget.onRetry,
+                          icon: const Icon(Icons.refresh_rounded),
+                          label: Text('attendance.overview.retry'.tr()),
+                        ),
+                      ],
                     ),
                   ),
-                ),
-              ],
-              if (widget.isComplete && visibleEmployees.isNotEmpty)
-                Expanded(
-                  child: ListView.separated(
-                    itemCount: visibleEmployees.length,
-                    separatorBuilder: (_, _) =>
-                        Divider(height: 1.h, color: context.colors.divider),
-                    itemBuilder: (BuildContext context, int index) {
-                      final AttendanceOverviewEmployeeEntity employee =
-                          visibleEmployees[index];
-                      return _employeeRow(context, employee);
-                    },
+                ] else if (widget.isComplete &&
+                    visibleEmployees.isEmpty) ...<Widget>[
+                  Padding(
+                    padding: EdgeInsets.symmetric(vertical: 24.h),
+                    child: Center(
+                      child: Text(
+                        query.isEmpty
+                            ? 'attendance.overview.noEmployees'.tr()
+                            : 'attendance.overview.noMatchingEmployees'.tr(),
+                        textAlign: TextAlign.center,
+                        style: FontStyles.body(context),
+                      ),
+                    ),
                   ),
-                )
-              else
-                const Spacer(),
-            ],
+                ],
+                if (visibleEmployees.isNotEmpty)
+                  Expanded(
+                    child: ListView.separated(
+                      itemCount: visibleEmployees.length,
+                      separatorBuilder: (_, _) =>
+                          Divider(height: 1.h, color: context.colors.divider),
+                      itemBuilder: (BuildContext context, int index) {
+                        final AttendanceOverviewEmployeeEntity employee =
+                            visibleEmployees[index];
+                        return _employeeRow(context, employee);
+                      },
+                    ),
+                  )
+                else
+                  const Spacer(),
+              ],
+            ),
           ),
         ),
       ),

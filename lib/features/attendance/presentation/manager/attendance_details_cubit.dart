@@ -13,11 +13,21 @@ class AttendanceDetailsCubit extends Cubit<AttendanceDetailsState> {
     required this.getAttendanceHistoryUseCase,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now,
+       _baseWorkingDuration = initialState.workingDuration,
+       _startedAt = (now ?? DateTime.now)(),
        super(initialState) {
     if (state.isCheckedIn && state.checkInTime != null) {
       _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-        final Duration elapsed = _now().difference(state.checkInTime!);
-        if (!isClosed && elapsed >= Duration.zero) {
+        final Duration baseDuration = _baseWorkingDuration > Duration.zero
+            ? _baseWorkingDuration
+            : _startedAt.difference(state.checkInTime!);
+        final Duration safeBase = baseDuration.isNegative
+            ? Duration.zero
+            : baseDuration;
+        final Duration delta = _now().difference(_startedAt);
+        final Duration elapsed =
+            safeBase + (delta.isNegative ? Duration.zero : delta);
+        if (!isClosed) {
           emit(state.copyWith(workingDuration: elapsed));
         }
       });
@@ -26,8 +36,10 @@ class AttendanceDetailsCubit extends Cubit<AttendanceDetailsState> {
 
   final GetAttendanceHistoryUseCase getAttendanceHistoryUseCase;
   final DateTime Function() _now;
+  final Duration _baseWorkingDuration;
+  final DateTime _startedAt;
   Timer? _durationTimer;
-  bool _isLoadingHistory = false;
+  int _historyRequestId = 0;
 
   void selectHistory(bool showHistory, {String? languageCode}) {
     emit(state.copyWith(showHistory: showHistory));
@@ -40,8 +52,7 @@ class AttendanceDetailsCubit extends Cubit<AttendanceDetailsState> {
   }
 
   Future<void> loadHistory({required String languageCode}) async {
-    if (_isLoadingHistory) return;
-    _isLoadingHistory = true;
+    final int requestId = ++_historyRequestId;
     emit(
       state.copyWith(isHistoryLoading: true, clearHistoryErrorMessage: true),
     );
@@ -54,7 +65,7 @@ class AttendanceDetailsCubit extends Cubit<AttendanceDetailsState> {
         status: state.selectedHistoryStatus,
         languageCode: languageCode,
       );
-      if (isClosed) return;
+      if (isClosed || requestId != _historyRequestId) return;
       result.fold(
         (Failure failure) {
           emit(
@@ -75,8 +86,8 @@ class AttendanceDetailsCubit extends Cubit<AttendanceDetailsState> {
           );
         },
       );
-    } on Exception catch (exception) {
-      if (!isClosed) {
+    } on Object catch (exception) {
+      if (!isClosed && requestId == _historyRequestId) {
         emit(
           state.copyWith(
             isHistoryLoading: false,
@@ -85,8 +96,6 @@ class AttendanceDetailsCubit extends Cubit<AttendanceDetailsState> {
           ),
         );
       }
-    } finally {
-      _isLoadingHistory = false;
     }
   }
 

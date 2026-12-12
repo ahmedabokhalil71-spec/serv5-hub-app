@@ -17,6 +17,7 @@ class HomeState {
     this.checkOutTime,
     this.attendanceRecord,
     this.workingDuration = Duration.zero,
+    this.elapsedSinceSync = Duration.zero,
     this.userName,
     this.greetingPeriod = HomeGreetingPeriod.morning,
   });
@@ -28,8 +29,36 @@ class HomeState {
   final DateTime? checkOutTime;
   final AttendanceEntity? attendanceRecord;
   final Duration workingDuration;
+  final Duration elapsedSinceSync;
   final String? userName;
   final HomeGreetingPeriod greetingPeriod;
+
+  int? get liveRemainingSeconds {
+    final AttendanceEntity? record = attendanceRecord;
+    if (record == null) return null;
+    if (record.remainingSeconds != null) {
+      final int left = record.remainingSeconds! - elapsedSinceSync.inSeconds;
+      return left > 0 ? left : 0;
+    }
+    if (record.checkoutEligibleAt != null) {
+      final int left = record.checkoutEligibleAt!
+          .difference(DateTime.now())
+          .inSeconds;
+      return left > 0 ? left : 0;
+    }
+    return null;
+  }
+
+  bool get effectiveCanCheckOut {
+    final AttendanceEntity? record = attendanceRecord;
+    if (record == null) return false;
+    if (record.canCheckOut == true) return true;
+    if (record.checkoutReason == 'minimum_work_duration_not_completed') {
+      final int? left = liveRemainingSeconds;
+      if (left != null && left <= 0) return true;
+    }
+    return false;
+  }
 
   HomeState copyWith({
     bool? hasAttendance,
@@ -41,6 +70,7 @@ class HomeState {
     AttendanceEntity? attendanceRecord,
     bool clearAttendanceRecord = false,
     Duration? workingDuration,
+    Duration? elapsedSinceSync,
     String? userName,
     bool clearUserName = false,
     HomeGreetingPeriod? greetingPeriod,
@@ -56,6 +86,7 @@ class HomeState {
           ? null
           : attendanceRecord ?? this.attendanceRecord,
       workingDuration: workingDuration ?? this.workingDuration,
+      elapsedSinceSync: elapsedSinceSync ?? this.elapsedSinceSync,
       userName: clearUserName ? null : userName ?? this.userName,
       greetingPeriod: greetingPeriod ?? this.greetingPeriod,
     );
@@ -71,6 +102,7 @@ class HomeState {
           checkOutTime == other.checkOutTime &&
           attendanceRecord == other.attendanceRecord &&
           workingDuration == other.workingDuration &&
+          elapsedSinceSync == other.elapsedSinceSync &&
           userName == other.userName &&
           greetingPeriod == other.greetingPeriod;
 
@@ -82,6 +114,7 @@ class HomeState {
     checkOutTime,
     attendanceRecord,
     workingDuration,
+    elapsedSinceSync,
     userName,
     greetingPeriod,
   );

@@ -103,6 +103,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
   @override
   Future<CurrentUser> getCurrentUser() async {
+    final int epochAtStart = _sessionManager.sessionEpoch;
     final result = await _apiService.get(
       urlEndPoint: ApisEndpoints.me,
       options: Options(headers: <String, String>{'Accept': 'application/json'}),
@@ -122,6 +123,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       await _sessionManager.updateCachedUser(
         userJson: currentUser.toJson(),
         userRole: currentUser.role,
+        expectedEpoch: epochAtStart,
       );
       return currentUser;
     });

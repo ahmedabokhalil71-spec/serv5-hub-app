@@ -26,7 +26,11 @@ void main() {
 
     SharedPreferences.setMockInitialValues(<String, Object>{});
     await getIt.reset();
-    addTearDown(getIt.reset);
+    AppRouter.resetRouter();
+    addTearDown(() async {
+      AppRouter.resetRouter();
+      await getIt.reset();
+    });
     await EasyLocalization.ensureInitialized();
     final SharedPreferences preferences = await SharedPreferences.getInstance();
     final SharedPrefsHelper prefsHelper = SharedPrefsHelper(
@@ -155,6 +159,10 @@ void main() {
     ScaffoldMessenger.of(tester.element(find.byType(LoginView)))
         .clearSnackBars();
 
+    await sessionManager.persistAuthenticatedSession(
+      accessToken: 'test-access-token',
+      userRole: 'employee',
+    );
     AppRouter.router.go('/home');
     await tester.pumpAndSettle();
 
@@ -321,6 +329,17 @@ void main() {
 }
 
 class _TestTokenStorageService extends TokenStorageService {
+  @override
+  Future<void> saveTokens({
+    required String accessToken,
+    String? refreshToken,
+    String? accessExpiresAt,
+    String? refreshExpiresAt,
+  }) async {}
+
+  @override
+  Future<void> clearTokens() async {}
+
   @override
   Future<String?> getAccessToken() async => 'test-access-token';
 
