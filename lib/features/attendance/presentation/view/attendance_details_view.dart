@@ -7,9 +7,6 @@ import '../../../../core/navigation/app_routes.dart';
 import '../../../../core/navigation/navigation_context_extension.dart';
 import '../manager/attendance_details_cubit.dart';
 import '../manager/attendance_details_state.dart';
-import 'widgets/history_absences_entry.dart';
-import 'widgets/attendance_overview_entry.dart';
-import 'widgets/early_checkout_requests_entry.dart';
 import 'widgets/attendance_details_components.dart';
 import 'widgets/attendance_history_content.dart';
 import 'widgets/attendance_today_widgets.dart';
@@ -100,27 +97,10 @@ class AttendanceDetailsView extends StatelessWidget {
     AttendanceDetailsCubit cubit,
     String languageCode,
   ) {
-    final String? effectiveRole = state.isAuthenticated ? state.userRole : null;
-    final bool showAdminEntries =
-        AttendanceOverviewEntry.isVisibleForRole(effectiveRole) ||
-        HistoryAbsencesEntry.isVisibleForRole(effectiveRole) ||
-        EarlyCheckoutRequestsEntry.isVisibleForRole(effectiveRole);
     return Column(
       key: const ValueKey<String>('attendance-history'),
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        if (showAdminEntries) ...<Widget>[
-          AttendanceOverviewEntry(role: effectiveRole),
-          SizedBox(height: 10.h),
-          HistoryAbsencesEntry(role: effectiveRole),
-          if (EarlyCheckoutRequestsEntry.isVisibleForRole(
-            effectiveRole,
-          )) ...<Widget>[
-            SizedBox(height: 10.h),
-            EarlyCheckoutRequestsEntry(role: effectiveRole),
-          ],
-          SizedBox(height: 14.h),
-        ],
         AttendanceSectionTitle(title: 'attendance.pastAttendance'.tr()),
         SizedBox(height: 8.h),
         AttendanceHistoryContent(

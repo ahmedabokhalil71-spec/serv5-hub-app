@@ -139,7 +139,13 @@
     "navHome": "الرئيسية",
     "navTasks": "المهام",
     "navRequests": "الطلبات",
-    "navProfile": "الملف الشخصي"
+    "navProfile": "الملف الشخصي",
+    "adminTools": {
+      "title": "إدارة الحضور",
+      "overviewSubtitle": "متابعة حضور وتأخير الموظفين وتصدير التقارير",
+      "absencesSubtitle": "عرض الموظفين الغائبين حسب التاريخ",
+      "earlyCheckoutSubtitle": "مراجعة واعتماد طلبات الانصراف المبكر"
+    }
   },
   "requests": {
     "selfService": "الخدمة الذاتية",

@@ -18,8 +18,8 @@ import '../../../../core/theming/font_styles.dart';
 import '../../../../core/widgets/app_button.dart';
 import '../manager/home_cubit.dart';
 import '../manager/home_state.dart';
+import 'widgets/admin_attendance_section.dart';
 import 'widgets/home_header.dart';
-import 'widgets/priorities_section.dart';
 
 class HomeView extends StatefulWidget {
   const HomeView({super.key});
@@ -91,6 +91,7 @@ class _HomeViewState extends State<HomeView> {
               previous.checkOutTime != current.checkOutTime ||
               previous.attendanceRecord != current.attendanceRecord ||
               previous.userName != current.userName ||
+              previous.userRole != current.userRole ||
               previous.greetingPeriod != current.greetingPeriod ||
               previous.effectiveCanCheckOut != current.effectiveCanCheckOut,
           builder: (BuildContext context, HomeState state) {
@@ -218,8 +219,21 @@ class _HomeViewState extends State<HomeView> {
                               label: Text('home.retryAttendance'.tr()),
                             ),
                           ),
-                        SizedBox(height: 12.h),
-
+                        if (AdminAttendanceSection.isVisibleForRole(
+                          state.userRole,
+                        )) ...<Widget>[
+                          SizedBox(height: 16.h),
+                          AdminAttendanceSection(
+                            role: state.userRole,
+                            onOpenOverview: () => context.pushNamed(
+                              AppRoutes.attendanceOverviewName,
+                            ),
+                            onOpenAbsences: () =>
+                                context.pushNamed(AppRoutes.absencesName),
+                            onOpenEarlyCheckoutRequests: () => context
+                                .pushNamed(AppRoutes.earlyCheckoutRequestsName),
+                          ),
+                        ],
                         SizedBox(height: 16.h),
                         AttendanceDetailsSection(
                           hasAttendance: state.hasAttendance,
@@ -270,13 +284,6 @@ class _HomeViewState extends State<HomeView> {
                               },
                             );
                           },
-                        ),
-                        SizedBox(height: 16.h),
-                        PrioritiesSection(
-                          onViewTasks: () =>
-                              context.goNamed(AppRoutes.tasksName),
-                          onReviewRequests: () =>
-                              context.goNamed(AppRoutes.requestsName),
                         ),
                       ],
                     ),

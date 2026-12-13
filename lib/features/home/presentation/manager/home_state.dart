@@ -19,6 +19,7 @@ class HomeState {
     this.workingDuration = Duration.zero,
     this.elapsedSinceSync = Duration.zero,
     this.userName,
+    this.userRole,
     this.greetingPeriod = HomeGreetingPeriod.morning,
   });
 
@@ -31,6 +32,7 @@ class HomeState {
   final Duration workingDuration;
   final Duration elapsedSinceSync;
   final String? userName;
+  final String? userRole;
   final HomeGreetingPeriod greetingPeriod;
 
   int? get liveRemainingSeconds {
@@ -73,6 +75,8 @@ class HomeState {
     Duration? elapsedSinceSync,
     String? userName,
     bool clearUserName = false,
+    String? userRole,
+    bool clearUserRole = false,
     HomeGreetingPeriod? greetingPeriod,
   }) {
     return HomeState(
@@ -88,6 +92,7 @@ class HomeState {
       workingDuration: workingDuration ?? this.workingDuration,
       elapsedSinceSync: elapsedSinceSync ?? this.elapsedSinceSync,
       userName: clearUserName ? null : userName ?? this.userName,
+      userRole: clearUserRole ? null : userRole ?? this.userRole,
       greetingPeriod: greetingPeriod ?? this.greetingPeriod,
     );
   }
@@ -104,6 +109,7 @@ class HomeState {
           workingDuration == other.workingDuration &&
           elapsedSinceSync == other.elapsedSinceSync &&
           userName == other.userName &&
+          userRole == other.userRole &&
           greetingPeriod == other.greetingPeriod;
 
   @override
@@ -116,6 +122,7 @@ class HomeState {
     workingDuration,
     elapsedSinceSync,
     userName,
+    userRole,
     greetingPeriod,
   );
 }

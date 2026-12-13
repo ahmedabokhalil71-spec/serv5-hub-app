@@ -132,5 +132,21 @@ void main() {
       expect(cubit.state.userName, 'Ali Mohamed');
       expect(cubit.state.greetingPeriod, HomeGreetingPeriod.afternoon);
     });
+
+    test('normalizes and updates userRole through attendance updates', () {
+      final HomeCubit cubit = HomeCubit(initialUserRole: '  Admin  ');
+      addTearDown(cubit.close);
+
+      expect(cubit.state.userRole, 'admin');
+
+      cubit.setUserRole('SUPER_ADMIN');
+      expect(cubit.state.userRole, 'super_admin');
+
+      cubit.recordAttendance(null);
+      expect(cubit.state.userRole, 'super_admin');
+
+      cubit.setUserRole('   ');
+      expect(cubit.state.userRole, isNull);
+    });
   });
 }

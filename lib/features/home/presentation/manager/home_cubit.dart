@@ -7,11 +7,19 @@ import 'package:serv5_hub/features/attendance/presentation/manager/check_in_stat
 import 'home_state.dart';
 
 class HomeCubit extends Cubit<HomeState> {
-  HomeCubit({DateTime Function()? now})
+  HomeCubit({DateTime Function()? now, String? initialUserRole})
     : _now = now ?? DateTime.now,
       super(
-        HomeState(greetingPeriod: greetingPeriodFor((now ?? DateTime.now)())),
+        HomeState(
+          userRole: _normalizeRole(initialUserRole),
+          greetingPeriod: greetingPeriodFor((now ?? DateTime.now)()),
+        ),
       );
+
+  static String? _normalizeRole(String? role) {
+    final String? normalized = role?.trim().toLowerCase();
+    return normalized == null || normalized.isEmpty ? null : normalized;
+  }
 
   final DateTime Function() _now;
   Timer? _timer;
@@ -22,6 +30,17 @@ class HomeCubit extends Cubit<HomeState> {
     final String normalizedName = name.trim();
     if (normalizedName.isEmpty || normalizedName == state.userName) return;
     emit(state.copyWith(userName: normalizedName));
+  }
+
+  void setUserRole(String? role) {
+    final String? normalizedRole = _normalizeRole(role);
+    if (normalizedRole == state.userRole) return;
+    emit(
+      state.copyWith(
+        userRole: normalizedRole,
+        clearUserRole: normalizedRole == null,
+      ),
+    );
   }
 
   void refreshGreeting() {

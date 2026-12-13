@@ -139,7 +139,13 @@
     "navHome": "Home",
     "navTasks": "Tasks",
     "navRequests": "Requests",
-    "navProfile": "Profile"
+    "navProfile": "Profile",
+    "adminTools": {
+      "title": "Attendance management",
+      "overviewSubtitle": "Track daily attendance, delays & export reports",
+      "absencesSubtitle": "View absent employees by date",
+      "earlyCheckoutSubtitle": "Review and approve early check-out requests"
+    }
   },
   "requests": {
     "selfService": "Self-service",

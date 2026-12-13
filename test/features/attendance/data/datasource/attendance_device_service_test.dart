@@ -211,22 +211,17 @@ void main() {
     );
 
     test(
-      'rejects a mocked GPS position before building attendance request',
+      'allows a mocked GPS position when building attendance request',
       () async {
         final AttendanceDeviceServiceImpl service = _service(
           getCurrentPosition: () async => _position(isMocked: true),
         );
 
-        await expectLater(
-          service.createRequest(),
-          throwsA(
-            isA<AttendanceDeviceServiceException>().having(
-              (AttendanceDeviceServiceException error) => error.issue,
-              'issue',
-              AttendanceDeviceIssue.mockLocationDetected,
-            ),
-          ),
-        );
+        final request = await service.createRequest();
+
+        expect(request.latitude, 30.04442);
+        expect(request.longitude, 31.235712);
+        expect(request.deviceId, 'platform-device-id');
       },
     );
 

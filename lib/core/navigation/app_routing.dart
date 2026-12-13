@@ -323,40 +323,51 @@ abstract class AppRouter {
                 GoRoute(
                   path: AppRoutes.home,
                   name: AppRoutes.homeName,
-                  builder: (BuildContext context, GoRouterState state) =>
-                      MultiBlocProvider(
-                        providers: <BlocProvider<dynamic>>[
-                          BlocProvider<HomeCubit>(
-                            create: (_) => getIt<HomeCubit>(),
-                          ),
-                          BlocProvider<AuthCubit>(
-                            create: (_) => getIt<AuthCubit>()
-                              ..loadCurrentUser(
-                                forceRefresh: true,
-                                useCachedUser: true,
-                              ),
-                          ),
-                          BlocProvider<CheckInCubit>(
-                            create: (_) =>
-                                getIt<CheckInCubit>()..loadTodayAttendance(),
-                          ),
-                        ],
-                        child: BlocListener<AuthCubit, AuthState>(
-                          listener: (BuildContext context, AuthState state) {
-                            if (state is AuthUserLoaded) {
-                              // Fix: Use the name returned by the API, not a cached value.
-                              context.read<HomeCubit>().setUserName(
-                                state.user.name,
-                              );
-                            } else if (state is AuthUserFailure) {
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(content: Text(state.message)),
-                              );
-                            }
-                          },
-                          child: const HomeView(),
+                  builder: (BuildContext context, GoRouterState state) {
+                    final AuthSessionManager? currentSession =
+                        resolvedSessionManager ??
+                        (getIt.isRegistered<AuthSessionManager>()
+                            ? getIt<AuthSessionManager>()
+                            : null);
+                    final String? initialRole =
+                        currentSession?.isAuthenticated == true
+                        ? currentSession?.userRole
+                        : null;
+                    return MultiBlocProvider(
+                      providers: <BlocProvider<dynamic>>[
+                        BlocProvider<HomeCubit>(
+                          create: (_) =>
+                              getIt<HomeCubit>()..setUserRole(initialRole),
                         ),
+                        BlocProvider<AuthCubit>(
+                          create: (_) => getIt<AuthCubit>()
+                            ..loadCurrentUser(
+                              forceRefresh: true,
+                              useCachedUser: true,
+                            ),
+                        ),
+                        BlocProvider<CheckInCubit>(
+                          create: (_) =>
+                              getIt<CheckInCubit>()..loadTodayAttendance(),
+                        ),
+                      ],
+                      child: BlocListener<AuthCubit, AuthState>(
+                        listener: (BuildContext context, AuthState state) {
+                          if (state is AuthUserLoaded) {
+                            // Fix: Use the name returned by the API, not a cached value.
+                            context.read<HomeCubit>()
+                              ..setUserName(state.user.name)
+                              ..setUserRole(state.user.role);
+                          } else if (state is AuthUserFailure) {
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(content: Text(state.message)),
+                            );
+                          }
+                        },
+                        child: const HomeView(),
                       ),
+                    );
+                  },
                 ),
               ],
             ),
