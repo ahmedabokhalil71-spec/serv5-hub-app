@@ -119,8 +119,8 @@ flutter run --dart-define=BASE_URL=https://hub.serv5group.com/api/v1/
 - Keep the misspelled public paths `tocken_storage_service.dart` and
   `shared_prefrences_helper.dart` (and `SharedPrefsHelper`); renaming requires
   updating all imports and tests.
-- Android application id is the placeholder `com.example.serv5_hub` (and iOS
-  bundle id `com.example.serv5Hub`). Release builds require an untracked
+- Android application id is `com.serv5group.serv5hub` (iOS bundle id is still
+  the placeholder `com.example.serv5Hub`). Release builds require an untracked
   `android/key.properties` or `SERV5_KEYSTORE_*` CI environment variables.
   Confirm production IDs and signing credentials before release work.
 - `lib/main.dart` re-exports `app.dart`, so `package:serv5_hub/main.dart`

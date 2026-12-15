@@ -1,4 +1,4 @@
-package com.example.serv5_hub
+package com.serv5group.serv5hub
 
 import io.flutter.embedding.android.FlutterActivity
 

@@ -34,7 +34,7 @@ val hasReleaseSigning =
         !releaseKeyPassword.isNullOrEmpty()
 
 android {
-    namespace = "com.example.serv5_hub"
+    namespace = "com.serv5group.serv5hub"
     compileSdk = flutter.compileSdkVersion
     ndkVersion = flutter.ndkVersion
 
@@ -45,8 +45,7 @@ android {
     }
 
     defaultConfig {
-        // TODO(company-admin): Replace placeholder Application ID once official production ID is confirmed.
-        applicationId = "com.example.serv5_hub"
+        applicationId = "com.serv5group.serv5hub"
         minSdk = flutter.minSdkVersion
         targetSdk = flutter.targetSdkVersion
         versionCode = flutter.versionCode

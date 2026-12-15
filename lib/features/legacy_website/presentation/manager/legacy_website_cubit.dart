@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:webview_flutter/webview_flutter.dart';
+import 'package:webview_flutter_android/webview_flutter_android.dart';
 
 import 'legacy_website_state.dart';
 
@@ -24,6 +25,25 @@ class LegacyWebsiteCubit extends Cubit<LegacyWebsiteState> {
   static const String websiteUrl =
       'https://sup.serv5.net/admin/timesheets/timekeeping';
 
+  static const Set<String> _allowedSubframeBootstrapUrls = <String>{
+    'about:blank',
+    'about:srcdoc',
+  };
+
+  static const Set<String> _allowedCaptchaSubframeExactHosts = <String>{
+    'recaptcha.google.com',
+    'www.recaptcha.net',
+    'recaptcha.net',
+    'challenges.cloudflare.com',
+  };
+
+  static const Set<String> _allowedGoogleRecaptchaHosts = <String>{
+    'www.google.com',
+    'google.com',
+    'www.gstatic.com',
+    'gstatic.com',
+  };
+
   static final Set<WebViewController> _activeControllers =
       <WebViewController>{};
 
@@ -39,6 +59,46 @@ class LegacyWebsiteCubit extends Cubit<LegacyWebsiteState> {
     if (uri == null || !uri.hasAuthority) return false;
     return uri.scheme.toLowerCase() == 'https' &&
         uri.host.toLowerCase() == allowedHost;
+  }
+
+  /// Validates whether a subframe (iframe) navigation to [rawUrl] is permitted.
+  ///
+  /// Allows first-party [allowedHost] frames, standard iframe bootstrap URLs
+  /// (`about:blank`, `about:srcdoc`), and HTTPS frames for supported CAPTCHA
+  /// providers (Google reCAPTCHA, Cloudflare Turnstile/Challenge, hCaptcha).
+  static bool isAllowedSubframeUrl(String rawUrl) {
+    final String trimmed = rawUrl.trim();
+    if (_allowedSubframeBootstrapUrls.contains(trimmed.toLowerCase())) {
+      return true;
+    }
+    if (isAllowedNavigationUrl(trimmed)) return true;
+
+    final Uri? uri = Uri.tryParse(trimmed);
+    if (uri == null || !uri.hasAuthority) return false;
+    if (uri.scheme.toLowerCase() != 'https') return false;
+
+    final String host = uri.host.toLowerCase();
+    if (_allowedCaptchaSubframeExactHosts.contains(host)) {
+      return true;
+    }
+    if (_allowedGoogleRecaptchaHosts.contains(host)) {
+      final String normalizedPath = uri.normalizePath().path.toLowerCase();
+      return normalizedPath == '/recaptcha' ||
+          normalizedPath.startsWith('/recaptcha/');
+    }
+    if (host == 'hcaptcha.com' || host.endsWith('.hcaptcha.com')) {
+      return true;
+    }
+    return false;
+  }
+
+  /// Validates a WebView [NavigationRequest], enforcing [isAllowedNavigationUrl]
+  /// on main-frame navigations while permitting trusted CAPTCHA subframes.
+  static bool isAllowedNavigationRequest(NavigationRequest request) {
+    if (request.isMainFrame) {
+      return isAllowedNavigationUrl(request.url);
+    }
+    return isAllowedSubframeUrl(request.url);
   }
 
   /// Clears WebView local storage and HTTP disk cache across any active
@@ -72,12 +132,20 @@ class LegacyWebsiteCubit extends Cubit<LegacyWebsiteState> {
   }
 
   void _configureController() {
-    _controller!
+    final WebViewController controller = _controller!;
+    if (controller.platform case final AndroidWebViewController android) {
+      if (WebViewCookieManager().platform
+          case final AndroidWebViewCookieManager cookieManager) {
+        unawaited(cookieManager.setAcceptThirdPartyCookies(android, true));
+      }
+    }
+
+    controller
       ..setJavaScriptMode(JavaScriptMode.unrestricted)
       ..setNavigationDelegate(
         NavigationDelegate(
           onNavigationRequest: (NavigationRequest request) {
-            if (isAllowedNavigationUrl(request.url)) {
+            if (isAllowedNavigationRequest(request)) {
               return NavigationDecision.navigate;
             }
             return NavigationDecision.prevent;
